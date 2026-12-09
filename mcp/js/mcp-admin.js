@@ -605,7 +605,6 @@
 			move_across: t('mcp', 'Full and moving across storages'),
 			edit: t('mcp', 'Edit'),
 			full: t('mcp', 'Full'),
-			subscriptions: t('mcp', 'Full and subscribed calendars'),
 			forms_write: t('mcp', 'Read and write forms'),
 			forms_write_results: t('mcp', 'Read and write forms and read responses'),
 			folders: t('mcp', 'Accounts and folders'),
@@ -750,16 +749,18 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 /**
- * Access levels of Calendar: Read, then Edit adds creating, editing and moving, then Full adds deleting, transferring, availability checks
- * and recurring series. A group saved before an operation existed keeps it denied until the admin chooses a level again.
+ * Access levels of Calendar: Read, then Edit adds creating, editing and moving, then Full adds deleting, transferring and
+ * availability checks. Subscribed calendars are read with Read, recurring series and single occurrences are covered by
+ * Edit and Delete like any other event. A group saved before an operation existed keeps it denied until the admin
+ * chooses a level again.
  * Registered in window.OCA.Mcp.Admin.levelCatalog, which src/admin/admin-levels.js reads; see that file for how tiers make levels.
  */
 (function (root) {
 	'use strict'
 
 	const catalog = root.OCA.Mcp.Admin.levelCatalog = root.OCA.Mcp.Admin.levelCatalog || { tiers: {}, tierNames: {} }
-	catalog.tiers.calendar = [['read'], ['create', 'edit', 'move'], ['delete', 'transfer', 'availability', 'recurrence', 'occurrence.edit', 'occurrence.delete', 'series.split'], ['subscriptions']]
-	catalog.tierNames.calendar = ['read', 'edit', 'full', 'subscriptions']
+	catalog.tiers.calendar = [['read'], ['create', 'edit', 'move'], ['delete', 'transfer', 'availability']]
+	catalog.tierNames.calendar = ['read', 'edit', 'full']
 })(typeof window !== 'undefined' ? window : globalThis)
 ;
 /* admin/access/levels/contacts.js */
@@ -1384,11 +1385,6 @@
 				delete: t('mcp', 'delete'),
 				restore: t('mcp', 'restore'),
 				transfer: t('mcp', 'transfer'),
-				recurrence: t('mcp', 'recurring series'),
-				'occurrence.edit': t('mcp', 'edit one occurrence'),
-				'occurrence.delete': t('mcp', 'cancel one occurrence'),
-				'series.split': t('mcp', 'split a recurring series'),
-				subscriptions: t('mcp', 'subscribed calendars'),
 				'file.initialize': t('mcp', 'file conversations'),
 				reply: t('mcp', 'reply'),
 				attach: t('mcp', 'attach'),
@@ -1435,26 +1431,11 @@
 			if (module === 'calendar' && operation === 'transfer') {
 				return t('mcp', 'Move an event to another person’s calendar')
 			}
-			if (module === 'calendar' && operation === 'subscriptions') {
-				return t('mcp', 'Read cached external calendar subscriptions as untrusted third-party data; read-only, starts off, unavailable with a restricted calendar scope')
-			}
 			if (module === 'files' && operation === 'favorites') {
 				return t('mcp', 'Change the user’s own favorite files and folders after a confirmed plan, including read-only received shares; starts off')
 			}
 			if (module === 'files' && operation === 'move_across') {
 				return t('mcp', 'Move files between storages after a confirmed plan, personal folder and Team folders only; also needs move. The source may be removed without trash recovery; starts off')
-			}
-			if (module === 'calendar' && operation === 'series.split') {
-				return t('mcp', 'Split this and following occurrences into a new series after a confirmed plan; also needs edit, create and recurrence; starts off; the two writes are not atomic')
-			}
-			if (module === 'calendar' && operation === 'occurrence.delete') {
-				return t('mcp', 'Cancel one original calendar occurrence after a confirmed plan, without deleting the stored series; also needs delete and recurrence; starts off')
-			}
-			if (module === 'calendar' && operation === 'occurrence.edit') {
-				return t('mcp', 'Edit one original calendar occurrence, or change only your own attendee answer, after a confirmed plan; also needs edit and recurrence; starts off')
-			}
-			if (module === 'calendar' && operation === 'recurrence') {
-				return t('mcp', 'Create and change recurring series, together with create or edit; starts off')
 			}
 			if (module === 'forms' && operation === 'edit') {
 				return t('mcp', 'Change existing forms, including adding, reordering and deleting questions and options and changing a question type (not available in every Forms version)')

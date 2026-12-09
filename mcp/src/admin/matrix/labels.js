@@ -51,11 +51,6 @@
 				delete: t('mcp', 'delete'),
 				restore: t('mcp', 'restore'),
 				transfer: t('mcp', 'transfer'),
-				recurrence: t('mcp', 'recurring series'),
-				'occurrence.edit': t('mcp', 'edit one occurrence'),
-				'occurrence.delete': t('mcp', 'cancel one occurrence'),
-				'series.split': t('mcp', 'split a recurring series'),
-				subscriptions: t('mcp', 'subscribed calendars'),
 				'file.initialize': t('mcp', 'file conversations'),
 				reply: t('mcp', 'reply'),
 				attach: t('mcp', 'attach'),
@@ -102,26 +97,11 @@
 			if (module === 'calendar' && operation === 'transfer') {
 				return t('mcp', 'Move an event to another person’s calendar')
 			}
-			if (module === 'calendar' && operation === 'subscriptions') {
-				return t('mcp', 'Read cached external calendar subscriptions as untrusted third-party data; read-only, starts off, unavailable with a restricted calendar scope')
-			}
 			if (module === 'files' && operation === 'favorites') {
 				return t('mcp', 'Change the user’s own favorite files and folders after a confirmed plan, including read-only received shares; starts off')
 			}
 			if (module === 'files' && operation === 'move_across') {
 				return t('mcp', 'Move files between storages after a confirmed plan, personal folder and Team folders only; also needs move. The source may be removed without trash recovery; starts off')
-			}
-			if (module === 'calendar' && operation === 'series.split') {
-				return t('mcp', 'Split this and following occurrences into a new series after a confirmed plan; also needs edit, create and recurrence; starts off; the two writes are not atomic')
-			}
-			if (module === 'calendar' && operation === 'occurrence.delete') {
-				return t('mcp', 'Cancel one original calendar occurrence after a confirmed plan, without deleting the stored series; also needs delete and recurrence; starts off')
-			}
-			if (module === 'calendar' && operation === 'occurrence.edit') {
-				return t('mcp', 'Edit one original calendar occurrence, or change only your own attendee answer, after a confirmed plan; also needs edit and recurrence; starts off')
-			}
-			if (module === 'calendar' && operation === 'recurrence') {
-				return t('mcp', 'Create and change recurring series, together with create or edit; starts off')
 			}
 			if (module === 'forms' && operation === 'edit') {
 				return t('mcp', 'Change existing forms, including adding, reordering and deleting questions and options and changing a question type (not available in every Forms version)')
