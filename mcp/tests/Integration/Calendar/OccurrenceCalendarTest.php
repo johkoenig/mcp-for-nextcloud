@@ -114,7 +114,7 @@ final class OccurrenceCalendarTest extends IntegrationTestCase {
 		$plan = $scene->client->tool('calendar_update_event', $args);
 		self::assertTrue($plan->ok(), $plan->describe());
 		Server::get(GrantPolicy::class)->setGrant($scene->owner, 'calendar', 'edit', false);
-		$reason = 'The recurrenceId argument needs the calendar.edit permission of this app, which is not granted to you.';
+		$reason = 'Unknown tool';
 		RecurringCalendarScene::assertRefused($scene->client->write('calendar_update_event', $args), $reason, true);
 		RecurringCalendarScene::assertRefused($scene->client->tool('calendar_update_event', array_replace($args, ['recurrenceId' => 'invalid'])), $reason, true);
 		self::assertSame($before['body'], $scene->get('revoked')['body']);

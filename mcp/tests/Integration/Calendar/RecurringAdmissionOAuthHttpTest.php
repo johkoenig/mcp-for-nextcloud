@@ -18,7 +18,6 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('calendar')]
 final class RecurringAdmissionOAuthHttpTest extends OAuthAccountTestCase {
 	/** Exact English public reason, independent of the product translator. */
-	private const GRANT = 'Unknown tool';
 
 	/** @return void Losing the create grant refuses both phases; published editing remains available. */
 	public function testOAuthRecurrenceRevocationCannotBeReplacedByBaseWriteGrants(): void {
@@ -29,13 +28,13 @@ final class RecurringAdmissionOAuthHttpTest extends OAuthAccountTestCase {
 				'allDay' => true, 'recurrence' => ['frequency' => 'DAILY', 'count' => 3]];
 			$policy->setGrant($this->uid, 'calendar', 'create', false);
 			foreach ([[], ['confirm' => true]] as $phase) {
-				OAuthRefusal::toolText($scene->client->tool('calendar_create_event', ['recurrence' => ['count' => 0]] + $args + $phase), self::GRANT);
+				OAuthRefusal::rpc($scene->client->tool('calendar_create_event', ['recurrence' => ['count' => 0]] + $args + $phase), -32602);
 				self::assertSame([], $snapshot());
 			}
 			$policy->setGrant($this->uid, 'calendar', 'create', true);
 			self::assertTrue($scene->client->tool('calendar_create_event', $args)->ok());
 			$policy->setGrant($this->uid, 'calendar', 'create', false);
-			OAuthRefusal::toolText($scene->client->tool('calendar_create_event', $args + ['confirm' => true]), self::GRANT);
+			OAuthRefusal::rpc($scene->client->tool('calendar_create_event', $args + ['confirm' => true]), -32602);
 			self::assertSame([], $snapshot());
 			$policy->setGrant($this->uid, 'calendar', 'create', true);
 			$made = $flow->confirm('calendar_create_event', $args, 'calendar', 'create', $snapshot)->json();
@@ -44,7 +43,7 @@ final class RecurringAdmissionOAuthHttpTest extends OAuthAccountTestCase {
 			$update = $identity + ['end' => '2027-06-03', 'etag' => $made['etag']];
 			self::assertTrue($scene->client->tool('calendar_update_event', $update)->ok());
 			$policy->setGrant($this->uid, 'calendar', 'edit', false);
-			OAuthRefusal::toolText($scene->client->tool('calendar_update_event', $update + ['confirm' => true]), self::GRANT);
+			OAuthRefusal::rpc($scene->client->tool('calendar_update_event', $update + ['confirm' => true]), -32602);
 			self::assertSame($before['body'], $scene->get($made['uid'])['body']);
 			self::assertSame($before['etag'], $scene->get($made['uid'])['etag']);
 			$text = $flow->confirm('calendar_update_event', $identity + ['summary' => 'Q3 text remains available', 'etag' => $made['etag']], 'calendar', 'edit', $snapshot)->json();

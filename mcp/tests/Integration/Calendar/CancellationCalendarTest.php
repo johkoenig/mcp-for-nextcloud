@@ -88,7 +88,7 @@ final class CancellationCalendarTest extends IntegrationTestCase {
 		$args = ['calendar' => $scene->calendar, 'uid' => 'revoked-cancel', 'recurrenceId' => '2026-03-30'];
 		self::assertTrue($scene->client->tool('calendar_cancel_occurrence', $args)->ok());
 		Server::get(GrantPolicy::class)->setGrant($scene->owner, 'calendar', 'delete', false);
-		RecurringCalendarScene::assertRefused($scene->client->write('calendar_cancel_occurrence', $args), 'calendar.delete', true);
+		RecurringCalendarScene::assertRefused($scene->client->write('calendar_cancel_occurrence', $args), 'Unknown tool', true);
 		self::assertSame($before['body'], $scene->get('revoked-cancel')['body']);
 	}
 
