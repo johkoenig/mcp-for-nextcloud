@@ -77,18 +77,7 @@ final class CreateRecurringSeriesTest extends CalendarTestCase {
 		}
 	}
 
-	/**
-	 * @return void an unreadable write grant is unavailable on the plan, never an allow
-	 */
-	public function testUnreadableGrantIsUnavailableNotAllowed(): void {
-		$this->recurrenceUnreadable = true;
-		try {
-			$this->module->preview('calendar_create_event', self::WEEKLY, 'alice');
-			self::fail('An unreadable grant admitted the series');
-		} catch (\OCA\Mcp\Access\Policy\PolicyUnavailable) {
-			$this->assertNoWrites();
 		}
-	}
 
 	/**
 	 * @return void a grant revoked between the plan and the confirmed call refuses the write

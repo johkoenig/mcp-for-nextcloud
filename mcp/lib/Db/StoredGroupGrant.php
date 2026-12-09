@@ -56,6 +56,7 @@ final readonly class StoredGroupGrant {
 	 */
 	public static function known(string $module, string $operation): bool {
 		return \OCA\Mcp\Access\Grants\GrantPolicy::inCatalog($module, $operation)
+			|| \OCA\Mcp\Access\Grants\GrantCatalog::migratedOperations($module, $operation) !== []
 			|| ($module === '_system' && $operation === 'eligible');
 	}
 

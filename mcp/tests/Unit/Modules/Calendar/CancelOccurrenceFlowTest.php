@@ -91,7 +91,7 @@ final class CancelOccurrenceFlowTest extends CancellationCase {
 	/** @return void A successful preview is no permission lease: revalidate both grant and native capacity before the effect. */
 	public function testRevocationAfterPreviewPreventsTheEffect(): void {
 		$this->cancelPlan($this->arguments());
-		$this->recurrenceGrants = ['delete'];
+		$this->recurrenceGrants = [];
 		$this->expectException(CalendarException::class);
 		try { $this->cancelEffect($this->arguments()); } finally { self::assertSame([], $this->dav->calls); }
 	}
