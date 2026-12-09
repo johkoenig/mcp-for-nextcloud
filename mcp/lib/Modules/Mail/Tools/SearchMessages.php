@@ -35,7 +35,7 @@ final class SearchMessages implements Tool {
 			'has_attachments' => MailSchema::boolean('true for messages the Mail app found attachments in.'),
 			'limit' => MailSchema::messageLimit(),
 			'cursor' => MailSchema::cursor(),
-		], [], ['messages'], [], false);
+		], [], null, [], false);
 	}
 
 	/** {@inheritDoc} */

@@ -13,6 +13,10 @@ use OCA\Mcp\Modules\Mail\Integration\MailSendOutbox;
 use InvalidArgumentException;
 use OCA\Mcp\Access\Grants\GrantPolicy;
 use OCA\Mcp\Modules\Mail\Creation\MailDraftRequest;
+use OCA\Mcp\Modules\Mail\Integration\MailBodyReader;
+use OCA\Mcp\Modules\Mail\Locating\MailMessageLocator;
+use OCA\Mcp\Modules\Mail\Replying\MailReplyPlan;
+use OCA\Mcp\Modules\Mail\Replying\MailReplySource;
 use OCA\Mcp\Modules\Mail\Sending\SendMessageHandler;
 use OCA\Mcp\Modules\Mail\Integration\MailGateway;
 use OCA\Mcp\Modules\Mail\Integration\MailMessageGateway;
@@ -22,7 +26,9 @@ use OCA\Mcp\Mcp\Confirmation\PlanState;
 use OCP\App\IAppManager;
 
 /**
- * The send tool of the Mail module: its definition, its plan and the delegation of a confirmed call to its handler.
+ * The send tools of the Mail module: their definitions, their plans and the delegation of a confirmed call to their
+ * handlers. `mail_send_message` sends a new message or, with `reply_to`, a reply in a thread; `mail_send_draft` sends
+ * one saved draft.
  *
  * It writes, and cannot be undone, so its operation is the separate grant `mail.send`, which starts denied like every
  * operation but read ({@see GrantPolicy::defaultGranted()}), also for policies stored before it existed: no read grant and
@@ -61,17 +67,17 @@ final class MailSendTools {
 	 * @return list<array{name:string, description:string, inputSchema:array<string, mixed>, module:string, operation:string, grantAnyOf?:list<string>, app:string, requires?:list<string>}> published definitions in tools/list order
 	 */
 	public static function definitions(): array {
-		return [\OCA\Mcp\Modules\Mail\Tools\SendMessage::definition()->toArray()];
+		return [\OCA\Mcp\Modules\Mail\Tools\SendMessage::definition()->toArray(), \OCA\Mcp\Modules\Mail\Tools\SendDraft::definition()->toArray()];
 	}
 
 	/**
-	 * Whether a tool name is the send tool.
+	 * Whether a tool name is a send tool.
 	 *
 	 * @param string $name tool name
-	 * @return bool true for mail_send_message
+	 * @return bool true for mail_send_message and mail_send_draft
 	 */
 	public static function handles(string $name): bool {
-		return $name === SendMessageHandler::TOOL;
+		return in_array($name, [SendMessageHandler::TOOL, SendDraftHandler::TOOL], true);
 	}
 
 	/**
@@ -86,8 +92,11 @@ final class MailSendTools {
 	 *     available
 	 */
 	public function preview(string $name, array $arguments, string $userId): array {
+		if ($name === SendDraftHandler::TOOL) {
+			return (new SendDraftPreview($this->services, new MailSendAccount($this->accounts, $this->messages), new SendDraftPlan($this->states)))->plan($arguments, $userId);
+		}
 		if (!self::handles($name)) { throw new InvalidArgumentException('Unknown tool'); }
-		return (new SendMessagePreview(new MailSendAccount($this->accounts, $this->messages), new MailSendPlan($this->states, $this->grants, $this->apps)))->plan($arguments, $userId);
+		return (new SendMessagePreview(new MailSendAccount($this->accounts, $this->messages), new MailSendPlan($this->states, $this->grants, $this->apps), $this->replySource(), $this->replyPlan()))->plan($arguments, $userId);
 	}
 
 	/**
@@ -105,21 +114,25 @@ final class MailSendTools {
 	 *     not available
 	 */
 	public function call(string $name, array $arguments, string $userId): array {
-		return $this->handler($name)->handle($arguments, $userId);
-	}
-
-	/**
-	 * The handler of the tool.
-	 *
-	 * @param string $name tool name
-	 * @return SendMessageHandler the handler
-	 * @throws InvalidArgumentException for a tool this class does not have
-	 */
-	private function handler(string $name): SendMessageHandler {
+		if ($name === SendDraftHandler::TOOL) {
+			return (new SendDraftHandler(new SendDraftPreview($this->services, new MailSendAccount($this->accounts, $this->messages), new SendDraftPlan($this->states)),
+				new SendDraftPlan($this->states), new MailSendOutbox($this->services), $this->services))->handle($arguments, $userId);
+		}
 		if (!self::handles($name)) {
 			throw new InvalidArgumentException('Unknown tool');
 		}
-		return new SendMessageHandler(new MailSendAccount($this->accounts, $this->messages),
-			new MailSendPlan($this->states, $this->grants, $this->apps), new MailSendOutbox($this->services), $this->services);
+		return (new SendMessageHandler(new MailSendAccount($this->accounts, $this->messages),
+			new MailSendPlan($this->states, $this->grants, $this->apps), new MailSendOutbox($this->services), $this->services, $this->replySource(), $this->replyPlan()))->handle($arguments, $userId);
+	}
+
+	/** @return MailReplySource the message a reply_to answers, read with mail.read */
+	private function replySource(): MailReplySource {
+		return new MailReplySource($this->grants, new MailMessageLocator($this->accounts, $this->messages),
+			new MailSendAccount($this->accounts, $this->messages), new MailBodyReader($this->services));
+	}
+
+	/** @return MailReplyPlan the reply plan and its PlanState */
+	private function replyPlan(): MailReplyPlan {
+		return new MailReplyPlan($this->states, $this->grants, $this->apps);
 	}
 }

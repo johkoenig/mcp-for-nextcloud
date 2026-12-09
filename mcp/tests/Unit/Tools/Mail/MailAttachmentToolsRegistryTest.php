@@ -21,8 +21,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 /**
- * mail_read_attachment through the real registry: a read tool of its own grant, `mail.attachments`, which starts
- * denied and is independent of `mail.messages` (each opens only its own tools, in the four combinations), and a tool
+ * mail_read_attachment through the real registry: a read tool of its own grant, `mail.read_attachments`, which starts
+ * denied and is independent of `mail.read` (each opens only its own tools, in the four combinations), and a tool
  * that does not exist below Mail 5.10.11, whatever the grants.
  */
 final class MailAttachmentToolsRegistryTest extends TestCase {
@@ -33,17 +33,17 @@ final class MailAttachmentToolsRegistryTest extends TestCase {
 	private const TOOL = 'mail_read_attachment';
 
 	/**
-	 * The attachments grant is a read operation of the catalog that starts denied; reading Mail and its messages do not
-	 * include it.
+	 * The read_attachments grant is a read operation of the catalog that starts denied; reading Mail and its messages do
+	 * not include it.
 	 *
 	 * @return void
 	 */
 	public function testTheAttachmentsGrantStartsDenied(): void {
-		$this->assertContains('attachments', GrantCatalog::CATALOG['mail']);
-		$this->assertFalse(GrantPolicy::defaultGranted('mail', 'attachments'));
+		$this->assertContains('read_attachments', GrantCatalog::CATALOG['mail']);
+		$this->assertFalse(GrantPolicy::defaultGranted('mail', 'read_attachments'));
 		$policy = InMemoryConfig::policy((new InMemoryConfig())->mock($this), new InMemoryOAuthStore());
-		$policy->setGrant('alice', 'mail', 'messages', true);
-		$this->assertFalse($policy->granted('alice', 'mail', 'attachments'));
+		$policy->setGrant('alice', 'mail', 'read', true);
+		$this->assertFalse($policy->granted('alice', 'mail', 'read_attachments'));
 	}
 
 	/**
@@ -59,7 +59,7 @@ final class MailAttachmentToolsRegistryTest extends TestCase {
 	}
 
 	/**
-	 * Without the attachments grant a call reads like a tool that does not exist, even with the messages grant.
+	 * Without the read_attachments grant a call reads like a tool that does not exist, even with the read grant.
 	 *
 	 * @return void
 	 */
@@ -71,7 +71,7 @@ final class MailAttachmentToolsRegistryTest extends TestCase {
 
 	/**
 	 * With the grant the tool is read-only, has no confirm argument, and a call returns data, never a plan, without the
-	 * messages grant.
+	 * read grant.
 	 *
 	 * @return void
 	 */
@@ -112,13 +112,13 @@ final class MailAttachmentToolsRegistryTest extends TestCase {
 	/**
 	 * The message and attachment tools the registry lists for alice.
 	 *
-	 * @param bool $messages whether alice was granted mail.messages
-	 * @param bool $attachments whether alice was granted mail.attachments
+	 * @param bool $read whether alice was granted mail.read
+	 * @param bool $attachments whether alice was granted mail.read_attachments
 	 * @param string $version installed Mail version
 	 * @return list<string> listed tool names
 	 */
-	private function listed(bool $messages, bool $attachments, string $version = '5.12.5'): array {
-		$names = array_column($this->registry($version, $messages, $attachments)[0]->list('alice'), 'name');
+	private function listed(bool $read, bool $attachments, string $version = '5.12.5'): array {
+		$names = array_column($this->registry($version, $read, $attachments)[0]->list('alice'), 'name');
 		return array_values(array_filter($names, static fn (string $name): bool => in_array($name, [...self::MESSAGE_TOOLS, self::TOOL], true)));
 	}
 
@@ -126,14 +126,14 @@ final class MailAttachmentToolsRegistryTest extends TestCase {
 	 * The registry with the Mail module only, alice owning account 1, Mail enabled in that version.
 	 *
 	 * @param string $version installed Mail version
-	 * @param bool $messages whether alice was granted mail.messages
-	 * @param bool $attachments whether alice was granted mail.attachments
+	 * @param bool $read whether alice was granted mail.read
+	 * @param bool $attachments whether alice was granted mail.read_attachments
 	 * @return array{ToolRegistry, FakeMailMessageApp} the registry and the app behind it
 	 */
-	private function registry(string $version, bool $messages, bool $attachments): array {
+	private function registry(string $version, bool $read, bool $attachments): array {
 		$policy = InMemoryConfig::policy((new InMemoryConfig())->mock($this), new InMemoryOAuthStore());
-		$policy->setGrant('alice', 'mail', 'messages', $messages);
-		$policy->setGrant('alice', 'mail', 'attachments', $attachments);
+		$policy->setGrant('alice', 'mail', 'read', $read);
+		$policy->setGrant('alice', 'mail', 'read_attachments', $attachments);
 		$apps = $this->createMock(IAppManager::class);
 		$apps->method('isEnabledForUser')->willReturnCallback(static fn (string $app): bool => $app === 'mail');
 		$apps->method('getAppVersion')->willReturn($version);

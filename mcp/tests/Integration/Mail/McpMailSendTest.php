@@ -61,7 +61,7 @@ final class McpMailSendTest extends IntegrationTestCase {
 		if (getenv('MCP_IT_WITH_MAIL') === '1') {
 			$policy = Server::get(GrantPolicy::class);
 			$policy->setGrant(MailActor::ALICE, 'mail', 'send', false);
-			$policy->setGrant(MailActor::ALICE, 'mail', 'messages', false);
+			$policy->setGrant(MailActor::ALICE, 'mail', 'read', false);
 			if ($this->sentBefore !== null) {
 				$this->setSent($this->sentBefore);
 			}

@@ -15,6 +15,7 @@ use OCA\Mcp\Modules\Mail\Integration\MailSendOutbox;
 use OCA\Mcp\Modules\Mail\Sending\MailSendOutcome;
 use OCA\Mcp\Modules\Mail\Sending\MailSendPlan;
 use OCA\Mcp\Modules\Mail\Sending\MailSendRequest;
+use OCA\Mcp\Modules\Mail\Replying\{MailReplyPlan, MailReplyRecipients, MailReplyRequest, MailReplySource};
 use OCA\Mcp\Mcp\Confirmation\PlanChanged;
 use OCA\Mcp\Mcp\Confirmation\PlanState;
 use OCA\Mcp\Mcp\Tools\Results\ToolFailure;
@@ -43,6 +44,8 @@ final class SendMessageHandler {
 	 * @param MailSendPlan $plans the plan and its state
 	 * @param MailSendOutbox $outbox saves and sends through the Mail app
 	 * @param MailServices $services resolver of the Mail classes, for the status values
+	 * @param MailReplySource $replySource the message a reply_to answers, read again with mail.read
+	 * @param MailReplyPlan $replyPlans reply plan and PlanState
 	 * @return void
 	 */
 	public function __construct(
@@ -50,6 +53,8 @@ final class SendMessageHandler {
 		private MailSendPlan $plans,
 		private MailSendOutbox $outbox,
 		private MailServices $services,
+		private MailReplySource $replySource,
+		private MailReplyPlan $replyPlans,
 	) {
 	}
 
@@ -70,6 +75,17 @@ final class SendMessageHandler {
 	public function handle(array $arguments, string $userId): array {
 		PlanState::require($arguments);
 		$message = MailSendRequest::from($arguments);
+		if ($message->replyTo !== null) {
+			$source = $this->replySource->read($userId, $message->replyTo);
+			$reply = MailReplyRecipients::of($source['original'], $source['from']['senderAddress'], self::replyRequest($arguments, $message));
+			if (!PlanState::matches($this->replyPlans->state($userId, $source, $reply), $arguments)) {
+				throw new PlanChanged($this->replyPlans->plan($userId, $source, $reply, true));
+			}
+			$statuses = $this->services->localMessageStatuses($userId, MailSendOutcome::STATUSES);
+			$result = $this->outbox->send($userId, $source['from']['account'], $reply, $source['inReplyTo']);
+			return ToolResult::json(['accountId' => (int)$source['from']['account']->getId(), 'answeredMessageId' => (int)$source['found']['message']->getId()]
+				+ MailSendOutcome::of($result, $statuses));
+		}
 		$from = $this->accounts->resolve($userId, (int)$arguments['account_id']);
 		if (!PlanState::matches($this->plans->state($userId, $from, $message), $arguments)) {
 			throw new PlanChanged($this->plans->plan($userId, $from, $message, true));
@@ -77,5 +93,12 @@ final class SendMessageHandler {
 		$statuses = $this->services->localMessageStatuses($userId, MailSendOutcome::STATUSES);
 		$result = $this->outbox->send($userId, $from['account'], $message);
 		return ToolResult::json(['accountId' => (int)$from['account']->getId()] + MailSendOutcome::of($result, $statuses));
+	}
+
+	/** @param array<string, mixed> $arguments validated tool arguments @param MailSendRequest $message the request @return MailReplyRequest what the user asked of the reply */
+	private static function replyRequest(array $arguments, MailSendRequest $message): MailReplyRequest {
+		return MailReplyRequest::from(['message_id' => $message->replyTo, 'reply_all' => $message->replyAll,
+			'cc' => $arguments['cc'] ?? [], 'bcc' => $arguments['bcc'] ?? [],
+			...array_key_exists('subject', $arguments) ? ['subject' => $arguments['subject']] : [], 'body' => $arguments['body'] ?? '']);
 	}
 }

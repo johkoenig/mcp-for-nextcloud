@@ -7,13 +7,13 @@ declare(strict_types=1);
 
 namespace OCA\Mcp\Tests\Integration\Compat;
 
-/** Only the approved 1.4.0/1.5.0 opt-in additions may extend the released upgrade snapshot. */
+/** Only the approved 1.4.0/1.5.0 opt-in additions may extend the released upgrade snapshot; the Mail renames of issue 76 replace their legacy names through the legacy mapping instead. */
 final class RoutineCatalogAdditions {
-	/** @var array<string,list<string>> Exact 1.4.0/1.5.0 additions, all denied: G-1, Deck labels (DK-L) and Mail saving (MA-2). */
+	/** @var array<string,list<string>> Exact 1.4.0/1.5.0 additions, all denied: G-1 and Deck labels (DK-L). */
 	public const PAIRS = [
 		'files' => ['tags', 'comments', 'move_across', 'favorites'], 'deck' => ['labels'],
 		'calendar' => ['availability', 'recurrence', 'subscriptions', 'occurrence.edit', 'occurrence.delete', 'series.split'],
-		'mail' => ['save', 'reply', 'attach_files'], 'talk' => ['file.initialize'],
+		'talk' => ['file.initialize'],
 		'activity' => ['read'], 'notifications' => ['read', 'dismiss'],
 		'availability' => ['read', 'absence'], 'status' => ['read', 'edit'],
 		'routines' => ['prepare', 'meeting', 'mailtask'],

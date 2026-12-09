@@ -32,6 +32,8 @@ final class SendMessage implements WriteTool {
 			'body' => MailSchema::body('Text of the message, plain text.'),
 			'plan_state' => MailSchema::planState(),
 			'attachments' => MailSchema::attachmentPaths(),
+			'reply_to' => MailSchema::id('Id of the message to answer in its thread, from a listing, a search or a thread; the message is sent as a reply with In-Reply-To and References, its recipients come from that message and to must stay empty. Requires mail.read to read that message.'),
+			'reply_all' => MailSchema::boolean('With reply_to: also answer the other recipients of the message (its To and Cc, never its Bcc). Default false: only the Reply-To, or the sender.'),
 		], ['account_id'], null, [], false);
 	}
 

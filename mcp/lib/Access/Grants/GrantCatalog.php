@@ -34,13 +34,12 @@ final class GrantCatalog {
 		'talk' => ['read', 'reply', 'attach', 'quote', 'create', 'file.initialize'],
 		// Reading the server log; read only, and a read that starts denied (see DENIED_READS).
 		'logs' => ['read'],
-		// Nextcloud Mail: 'read' lists accounts and cached folders; 'messages' lists, searches and reads the messages
-		// themselves; 'attachments' reads the text of one attachment; 'flags' marks a message read/unread and
-		// flagged, 'move' moves it to another folder of its account, 'draft' saves a new draft, never sent, and 'send'
-		// sends a new message, four writes. All but 'read' start denied, as every operation but 'read' does. 'reply' (1.5.0)
-		// answers one message in its thread; like 'save' it starts denied in every installation, upgrade, group and level,
-		// and 'send' alone never answers a message.
-		'mail' => ['read', 'messages', 'attachments', 'flags', 'move', 'draft', 'send', 'save', 'reply', 'attach_files'],
+		// Nextcloud Mail: 'read' lists accounts, folders AND messages; 'read_attachments' reads the text of one
+		// attachment; 'save_attachments' saves one unchanged attachment to Files; 'flags' marks a message read/unread
+		// and flagged, 'move' moves it to another folder of its account, 'draft' saves a new draft (including
+		// attachments from Files and a reply reference), never sent, and 'send' sends a new message or a reply in a
+		// thread. All but 'read' start denied, as every operation but 'read' does.
+		'mail' => ['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft', 'send'],
 		// Nextcloud Tables: 'read' lists the tables, views, columns and rows the user can open; 'create' adds one row and
 		// 'edit' changes cells of one row. 'schema' manages structure and 'share' manages access; these four writes start denied.
 		'tables' => ['read', 'create', 'edit', 'schema', 'share'],
@@ -60,6 +59,34 @@ final class GrantCatalog {
 		'status' => ['read', 'edit'],
 		'routines' => ['prepare', 'meeting', 'mailtask'],
 	];
+
+	/**
+	 * Operations of older releases that a stored grant maps onto, in order: the first legacy key present decides the
+	 * new operation when the new key itself is absent. Renames keep the saved decision (messages folds into read,
+	 * attachments into read_attachments, save into save_attachments); operations that fold into a write grant
+	 * ('attach_files' into 'draft', 'reply' into 'send') are deliberately not listed, so they start denied and no
+	 * policy gains access through the upgrade.
+	 *
+	 * @var array<string, array<string, list<string>>>
+	 */
+	public const LEGACY_OPERATIONS = [
+		'mail' => [
+			'read' => ['messages'],
+			'read_attachments' => ['attachments'],
+			'save_attachments' => ['save'],
+		],
+	];
+
+	/**
+	 * The legacy operations that decide $operation of $module when its own key is absent.
+	 *
+	 * @param string $module module id
+	 * @param string $operation operation of the module
+	 * @return list<string> legacy operations, oldest first
+	 */
+	public static function legacyOperations(string $module, string $operation): array {
+		return self::LEGACY_OPERATIONS[$module][$operation] ?? [];
+	}
 
 	/** Prevents instantiation of the immutable catalog. */
 	private function __construct() {

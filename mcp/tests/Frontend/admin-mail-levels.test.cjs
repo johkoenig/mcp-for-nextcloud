@@ -4,9 +4,9 @@
  */
 /**
  * Tests of the Mail levels and tooltips of the admin page: src/admin/admin-levels.js gives Mail its own level names, and
- * src/admin/admin-levels.js also describes the seven Mail operations and warns before a Mail write is granted. The levels are None, Accounts and folders, Messages, Messages and attachments, Messages,
- * attachments and flags, Messages, attachments, flags and moving, the same with drafts, and with sending, never Edit or Full: no level
- * that existed before names a newer operation, and an operation without the ones before it stays a custom choice.
+ * src/admin/access/levels/mail.js also describes the seven Mail operations and warns before a Mail write is granted. The levels are None, Read, Modify, Draft and Send: Read covers accounts, folders, messages and both
+ * attachment operations, Modify adds flags and moving, Draft adds drafts, Send adds sending, never Edit or Full: no level that existed before names a newer operation, and an operation without the ones before it stays a
+ * custom choice.
  */
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
@@ -39,50 +39,53 @@ function mailOperations() {
 	return [...line[1].matchAll(/'([\w.]+)'/g)].map((match) => match[1])
 }
 
-test('Mail levels are None, Accounts and folders, Messages, Messages and attachments, with flags, with moving, with drafts and with sending', () => {
+test('Mail levels are None, Read, Modify, Draft and Send', () => {
 	const Levels = load(['admin-levels.js']).McpAdminLevels
 	const operations = mailOperations()
-	assert.deepEqual(operations, ['read', 'messages', 'attachments', 'flags', 'move', 'draft', 'send', 'save', 'reply', 'attach_files'])
-	assert.deepEqual(plain(Levels.levels('mail', operations)), ['none', 'folders', 'messages', 'attachments', 'flags', 'move', 'draft', 'send', 'save', 'reply', 'attach_files'])
-	assert.deepEqual(plain(Levels.operationsFor('mail', operations, 'folders')), ['read'])
-	assert.deepEqual(plain(Levels.operationsFor('mail', operations, 'messages')), ['read', 'messages'], 'Messages never includes attachments')
-	assert.deepEqual(plain(Levels.operationsFor('mail', operations, 'attachments')), ['read', 'messages', 'attachments'], 'Messages and attachments never includes flags')
-	assert.deepEqual(plain(Levels.operationsFor('mail', operations, 'flags')), ['read', 'messages', 'attachments', 'flags'], 'flags never includes moving')
-	assert.deepEqual(plain(Levels.operationsFor('mail', operations, 'move')), ['read', 'messages', 'attachments', 'flags', 'move'], 'moving never includes drafts')
-	assert.deepEqual(plain(Levels.operationsFor('mail', operations, 'draft')), ['read', 'messages', 'attachments', 'flags', 'move', 'draft'], 'drafts never includes sending')
-	assert.deepEqual(plain(Levels.operationsFor('mail', operations, 'send')), ['read', 'messages', 'attachments', 'flags', 'move', 'draft', 'send'])
-	assert.equal(Levels.levelOf('mail', operations, { read: true, messages: false, attachments: false, flags: false, move: false, draft: false, send: false, save: false, reply: false, attach_files: false }), 'folders')
-	assert.equal(Levels.levelOf('mail', operations, { read: true, messages: true, attachments: false, flags: false, move: false, draft: false, send: false, save: false, reply: false, attach_files: false }), 'messages')
-	assert.equal(Levels.levelOf('mail', operations, { read: true, messages: true, attachments: true, flags: false, move: false, draft: false, send: false, save: false, reply: false, attach_files: false }), 'attachments')
-	assert.equal(Levels.levelOf('mail', operations, { read: true, messages: true, attachments: true, flags: true, move: false, draft: false, send: false, save: false, reply: false, attach_files: false }), 'flags')
-	assert.equal(Levels.levelOf('mail', operations, { read: true, messages: true, attachments: true, flags: true, move: true, draft: false, send: false, save: false, reply: false, attach_files: false }), 'move')
-	assert.equal(Levels.levelOf('mail', operations, { read: true, messages: false, attachments: true, flags: false, move: false, draft: false, send: false, save: false, reply: false, attach_files: false }), 'custom', 'attachments alone is a granular choice')
-	assert.equal(Levels.levelOf('mail', operations, { read: true, messages: false, attachments: false, flags: true, move: false, draft: false, send: false, save: false, reply: false, attach_files: false }), 'custom', 'flags alone is a granular choice')
-	assert.equal(Levels.levelOf('mail', operations, { read: true, messages: false, attachments: false, flags: false, move: true, draft: false, send: false, save: false, reply: false, attach_files: false }), 'custom', 'moving alone is a granular choice')
-	assert.equal(Levels.levelOf('mail', operations, { read: true, messages: true, attachments: true, flags: true, move: true, draft: true, send: false, save: false, reply: false, attach_files: false }), 'draft')
-	assert.equal(Levels.levelOf('mail', operations, { read: true, messages: false, attachments: false, flags: false, move: false, draft: true, send: false, save: false, reply: false, attach_files: false }), 'custom', 'drafts alone is a granular choice')
-	assert.equal(Levels.levelOf('mail', operations, { read: true, messages: true, attachments: true, flags: true, move: true, draft: true, send: true, save: false, reply: false, attach_files: false }), 'send')
-	assert.equal(Levels.levelOf('mail', operations, { read: true, messages: false, attachments: false, flags: false, move: false, draft: false, send: true, save: false, reply: false, attach_files: false }), 'custom', 'sending alone is a granular choice')
+	assert.deepEqual(operations, ['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft', 'send'])
+	assert.deepEqual(plain(Levels.levels('mail', operations)), ['none', 'read', 'modify', 'draft', 'send'])
+	assert.deepEqual(plain(Levels.operationsFor('mail', operations, 'read')), ['read', 'read_attachments', 'save_attachments'], 'Read covers both attachment operations')
+	assert.deepEqual(plain(Levels.operationsFor('mail', operations, 'modify')), ['read', 'read_attachments', 'save_attachments', 'flags', 'move'], 'Modify never includes drafts')
+	assert.deepEqual(plain(Levels.operationsFor('mail', operations, 'draft')), ['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft'], 'Drafts never includes sending')
+	assert.deepEqual(plain(Levels.operationsFor('mail', operations, 'send')), ['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft', 'send'])
+	const on = (ops) => Object.fromEntries(operations.map((operation) => [operation, ops.includes(operation)]))
+	assert.equal(Levels.levelOf('mail', operations, on(['read'])), 'custom', 'read alone is a granular choice: the Read level also covers both attachment operations')
+	assert.equal(Levels.levelOf('mail', operations, on(['read', 'read_attachments', 'save_attachments'])), 'read')
+	assert.equal(Levels.levelOf('mail', operations, on(['read', 'read_attachments', 'save_attachments', 'flags', 'move'])), 'modify')
+	assert.equal(Levels.levelOf('mail', operations, on(['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft'])), 'draft')
+	assert.equal(Levels.levelOf('mail', operations, on(operations)), 'send')
+	assert.equal(Levels.levelOf('mail', operations, on(['read', 'flags'])), 'custom', 'flags alone is a granular choice')
+	assert.equal(Levels.levelOf('mail', operations, on(['read', 'move'])), 'custom', 'moving alone is a granular choice')
+	assert.equal(Levels.levelOf('mail', operations, on(['read', 'draft'])), 'custom', 'drafts alone is a granular choice')
+	assert.equal(Levels.levelOf('mail', operations, on(['read', 'send'])), 'custom', 'sending alone is a granular choice')
+	assert.equal(Levels.levelOf('mail', operations, on(['read', 'read_attachments'])), 'custom', 'one attachment operation alone is a granular choice')
+	assert.equal(Levels.levelOf('mail', operations, on([])), 'none')
 	assert.throws(() => Levels.operationsFor('mail', operations, 'full'), /Unknown level/)
 })
 
-test('a Mail policy stored before the attachments grant keeps its level without attachments', () => {
+test('a Mail policy stored before issue 76 keeps its level, and the folded operations start denied', () => {
 	const Levels = load(['admin-levels.js']).McpAdminLevels
-	// The attachments, flags, move, draft and send values of an old policy are the default, denied, so its level is unchanged.
-	assert.equal(Levels.levelOf('mail', mailOperations(), { read: true, messages: true, attachments: false, flags: false, move: false, draft: false, send: false, save: false, reply: false, attach_files: false }), 'messages')
-	assert.equal(Levels.levelOf('mail', mailOperations(), { read: true, messages: false, attachments: false, flags: false, move: false, draft: false, send: false, save: false, reply: false, attach_files: false }), 'folders')
-	assert.equal(Levels.levelOf('mail', mailOperations(), { read: true, messages: true, attachments: true, flags: false, move: false, draft: false, send: false, save: false, reply: false, attach_files: false }), 'attachments')
-	assert.equal(Levels.levelOf('mail', mailOperations(), { read: true, messages: true, attachments: true, flags: true, move: false, draft: false, send: false, save: false, reply: false, attach_files: false }), 'flags', 'a policy from before moving keeps its flags level')
-	assert.equal(Levels.levelOf('mail', mailOperations(), { read: true, messages: true, attachments: true, flags: true, move: true, draft: false, send: false, save: false, reply: false, attach_files: false }), 'move', 'a policy from before drafts keeps its moving level')
-	assert.equal(Levels.levelOf('mail', mailOperations(), { read: true, messages: true, attachments: true, flags: true, move: true, draft: true, send: false, save: false, reply: false, attach_files: false }), 'draft', 'a policy from before sending keeps its drafts level')
-	// A policy saved with every operation before 1.5.0 has no reply value, the default, denied: it keeps its level and gains nothing.
-	assert.equal(Levels.levelOf('mail', mailOperations(), { read: true, messages: true, attachments: true, flags: true, move: true, draft: true, send: true, save: true, reply: false, attach_files: false }), 'save', 'a policy from before replying keeps its saving level')
-	assert.deepEqual(plain(Levels.operationsFor('mail', mailOperations(), 'save')), ['read', 'messages', 'attachments', 'flags', 'move', 'draft', 'send', 'save'], 'saving never includes replying')
+	const operations = mailOperations()
+	const on = (ops) => Object.fromEntries(operations.map((operation) => [operation, ops.includes(operation)]))
+	// A saved 'messages' grant now decides 'read'.
+	assert.equal(Levels.levelOf('mail', operations, on(['read'])), 'custom', 'a saved messages grant alone is granular now')
+	// A saved 'attachments' or 'save' grant now decides the matching attachment operation.
+	assert.equal(Levels.levelOf('mail', operations, on(['read', 'read_attachments'])), 'custom', 'one attachment operation alone is granular')
+	assert.equal(Levels.levelOf('mail', operations, on(['read', 'read_attachments', 'save_attachments'])), 'read', 'the old messages, attachments and save grants together are exactly Read')
+	// The old flags and move decisions keep their level; the folded 'attach_files' and 'reply' start denied, so a policy
+	// from before keeps Modify and gains neither Draft nor Send.
+	assert.equal(Levels.levelOf('mail', operations, on(['read', 'read_attachments', 'save_attachments', 'flags', 'move'])), 'modify', 'a policy from before drafting keeps its modifying level')
+	assert.equal(Levels.levelOf('mail', operations, on(['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft'])), 'draft', 'a policy from before sending keeps its drafts level')
+	for (const level of ['none', 'read', 'modify']) {
+		assert.equal(plain(Levels.operationsFor('mail', operations, level)).includes('send'), false, level)
+		assert.equal(plain(Levels.operationsFor('mail', operations, level)).includes('draft'), false, level)
+	}
+	assert.equal(plain(Levels.operationsFor('mail', operations, 'draft')).includes('send'), false, 'Draft never includes sending')
 })
 
 test('the Mail names apply only to the Mail tier count, and other modules keep the general names', () => {
 	const Levels = load(['admin-levels.js']).McpAdminLevels
-	assert.deepEqual(plain(Levels.tierNames('mail', 10)), ['folders', 'messages', 'attachments', 'flags', 'move', 'draft', 'send', 'save', 'reply', 'attach_files'])
+	assert.deepEqual(plain(Levels.tierNames('mail', 4)), ['read', 'modify', 'draft', 'send'])
 	assert.equal(Levels.tierNames('mail', 3), null, 'a count that does not match falls back')
 	assert.equal(Levels.tierNames('files', 3), null)
 	assert.deepEqual(plain(Levels.levels('files', ['read', 'edit', 'share'])), ['none', 'read', 'edit', 'full'])
@@ -90,31 +93,24 @@ test('the Mail names apply only to the Mail tier count, and other modules keep t
 
 test('the Mail tooltips describe the seven operations and nothing else', () => {
 	const Grants = load(['admin-levels.js']).McpAdminMailGrants
-	assert.equal(Grants.operationHint('mail', 'read'), 'List mail accounts and folders, never messages')
-	assert.equal(Grants.operationHint('mail', 'messages'), 'List, search and read messages, without marking them read; starts off')
-	assert.equal(Grants.operationHint('mail', 'attachments'), 'Read the text of attachments, never the files, without marking messages read; starts off')
+	assert.equal(Grants.operationHint('mail', 'read'), 'List mail accounts, folders and messages, without marking them read')
+	assert.equal(Grants.operationHint('mail', 'read_attachments'), 'Read the text of attachments, never the files, without marking messages read; starts off')
+	assert.equal(Grants.operationHint('mail', 'save_attachments'), 'Save one unchanged mail attachment to a new file in Files after a confirmed plan; requires Mail 5.10.11 or later; starts off')
 	assert.equal(Grants.operationHint('mail', 'flags'), 'Mark messages read or unread and flag them, on the mail server, after a plan the user confirms; starts off')
 	assert.equal(Grants.operationHint('mail', 'move'), 'Move messages to another folder of the same account, on the mail server, after a plan the user confirms; starts off')
-	assert.equal(Grants.operationHint('mail', 'draft'), 'Create new drafts in the Drafts folder, never sent, after a plan the user confirms; starts off')
-	assert.equal(Grants.operationHint('mail', 'send'), 'Send new messages through the mail account, which cannot be undone, after a plan the user confirms; starts off')
+	assert.equal(Grants.operationHint('mail', 'draft'), 'Create new drafts in the Drafts folder, never sent, including attachments from Files and a reply reference, after a plan the user confirms; starts off')
+	assert.equal(Grants.operationHint('mail', 'send'), 'Send new messages or replies in a thread through the mail account, which cannot be undone, after a plan the user confirms; starts off')
 	assert.equal(Grants.operationHint('mail', 'other'), null)
 	assert.equal(Grants.operationHint('files', 'read'), null)
 	const grants = require('./AdminManifest.cjs').script('admin-grants.js')
 	assert.match(grants, /mailGrants\.operationHint\(module, operation\)/)
-	assert.match(grants, /folders: t\('mcp', 'Accounts and folders'\)/)
-	assert.match(grants, /messages: t\('mcp', 'Messages'\)/)
-	assert.match(grants, /attachments: t\('mcp', 'Messages and attachments'\)/)
-	assert.match(grants, /attachments: t\('mcp', 'attachments'\)/)
-	assert.match(grants, /flags: t\('mcp', 'Messages, attachments and flags'\)/)
-	assert.match(grants, /flags: t\('mcp', 'flags'\)/)
-	assert.match(grants, /move: t\('mcp', 'Messages, attachments, flags and moving'\)/)
-	assert.match(grants, /move: t\('mcp', 'move'\)/)
-	assert.match(grants, /draft: t\('mcp', 'Messages, attachments, flags, moving and drafts'\)/)
-	assert.match(grants, /draft: t\('mcp', 'draft'\)/)
-	assert.match(grants, /send: t\('mcp', 'Messages, attachments, flags, moving, drafts and sending'\)/)
-	assert.match(grants, /send: t\('mcp', 'send'\)/)
+	const labels = require('./AdminManifest.cjs').fragment('admin/access/level-labels.js')
+	assert.match(labels, /read: t\('mcp', 'Read'\)/)
+	assert.match(labels, /modify: t\('mcp', 'Modify'\)/)
+	assert.match(labels, /draft: t\('mcp', 'Draft'\)/)
+	assert.match(labels, /send: t\('mcp', 'Send'\)/)
 	for (const file of ['admin-groups.js', 'admin-inspector.js']) {
-		assert.match(require('./AdminManifest.cjs').script(file), /attachments: t\('mcp', 'attachments'\), flags: t\('mcp', 'flags'\), draft: t\('mcp', 'draft'\), (?:save: t\('mcp', 'save attachment'\), )?send: t\('mcp', 'send'\)/, file)
+		assert.match(require('./AdminManifest.cjs').script(file), /read_attachments: t\('mcp', 'read attachments'\), flags: t\('mcp', 'flags'\), draft: t\('mcp', 'draft'\), save_attachments: t\('mcp', 'save attachments'\), send: t\('mcp', 'send'\)/, file)
 	}
 	const template = require('./AdminTemplates.cjs').read(path.join(root, 'templates/admin.php'), 'utf8')
 	assert.equal(template.indexOf("'admin-level-names'"), -1, 'the level names live in the access levels (issue #21)')
@@ -127,12 +123,13 @@ test('granting a Mail write asks first, and only a Mail write does', () => {
 	const context = { t: (app, text) => text, confirm: (text) => { asked.push(text); return false } }
 	vm.runInNewContext(require('./AdminManifest.cjs').script('admin-levels.js'), context)
 	const Grants = context.McpAdminMailGrants
-	assert.deepEqual(plain(Grants.WRITE_OPERATIONS), ['flags', 'move', 'draft', 'send', 'save', 'reply', 'attach_files'])
-	assert.equal(Grants.writeWarning([{ module: 'mail', operation: 'messages' }, { module: 'files', operation: 'edit' }]), null)
+	assert.deepEqual(plain(Grants.WRITE_OPERATIONS), ['flags', 'move', 'draft', 'send', 'save_attachments'])
+	assert.equal(Grants.writeWarning([{ module: 'mail', operation: 'read' }, { module: 'mail', operation: 'read_attachments' }, { module: 'files', operation: 'edit' }]), null)
 	assert.match(Grants.writeWarning([{ module: 'mail', operation: 'flags' }]), /hidden instructions/)
 	assert.match(Grants.writeWarning([{ module: 'mail', operation: 'move' }]), /move them to other folders/)
-	assert.match(Grants.writeWarning([{ module: 'mail', operation: 'draft' }]), /save new drafts/)
+	assert.match(Grants.writeWarning([{ module: 'mail', operation: 'draft' }]), /copy readable Files into mail drafts/)
 	assert.match(Grants.writeWarning([{ module: 'mail', operation: 'send' }]), /send messages, which cannot be undone/)
+	assert.match(Grants.writeWarning([{ module: 'mail', operation: 'save_attachments' }]), /attachment bytes into Files/)
 	assert.equal(Grants.writeWarning([{ module: 'files', operation: 'move' }]), null, 'only the Mail move is a Mail write')
 	assert.equal(Grants.confirmWrites([{ module: 'mail', operation: 'read' }]), true)
 	assert.deepEqual(asked, [], 'no question for a read')
@@ -140,7 +137,8 @@ test('granting a Mail write asks first, and only a Mail write does', () => {
 	assert.equal(Grants.confirmWrites([{ module: 'mail', operation: 'move' }]), false)
 	assert.equal(Grants.confirmWrites([{ module: 'mail', operation: 'draft' }]), false)
 	assert.equal(Grants.confirmWrites([{ module: 'mail', operation: 'send' }]), false)
-	assert.equal(asked.length, 4)
+	assert.equal(Grants.confirmWrites([{ module: 'mail', operation: 'save_attachments' }]), false)
+	assert.equal(asked.length, 5)
 })
 
 test('every way of granting asks before a Mail write: matrix cell, bulk, popover and group policy', () => {
@@ -151,28 +149,17 @@ test('every way of granting asks before a Mail write: matrix cell, bulk, popover
 	assert.match(read('admin-groups.js'), /action === 'save' && window\.OCA\.Mcp\.Admin\.mailGrants && !window\.OCA\.Mcp\.Admin\.mailGrants\.confirmWrites\(/, 'group policy')
 })
 
-test('save has its own last tier and warning without widening any old Mail tier', () => {
-	const ctx = load(['admin-levels.js'])
-	const ops = mailOperations()
-	for (const level of ['folders', 'messages', 'attachments', 'flags', 'move', 'draft', 'send']) {
-		assert.equal(plain(ctx.McpAdminLevels.operationsFor('mail', ops, level)).includes('save'), false, level)
-	}
-	assert.equal(plain(ctx.McpAdminLevels.operationsFor('mail', ops, 'save')).includes('save'), true)
-	assert.match(ctx.McpAdminMailGrants.writeWarning([{ module: 'mail', operation: 'save' }]), /attachment bytes into Files/)
-	assert.match(ctx.McpAdminMailGrants.operationHint('mail', 'save'), /starts off/)
-})
-
-
-test('old Mail tiers never gain attaching Files and old complete policies keep the reply level', () => {
+test('no Mail level below Send grants sending, and no level below Draft grants drafts', () => {
 	const ctx = load(['admin-levels.js'])
 	const Levels = ctx.McpAdminLevels
 	const ops = mailOperations()
-	// The backend resolves the absent saved grant as false; unknown UI values still fail closed.
-	const old = { ...Object.fromEntries(ops.filter(op => op !== 'attach_files').map(op => [op, true])), attach_files: false }
-	assert.equal(Levels.levelOf('mail', ops, old), 'reply')
-	for (const tier of ['folders', 'messages', 'attachments', 'flags', 'move', 'draft', 'send', 'save', 'reply']) {
-		assert.equal(plain(Levels.operationsFor('mail', ops, tier)).includes('attach_files'), false, tier)
+	for (const level of ['none', 'read', 'modify']) {
+		const granted = plain(Levels.operationsFor('mail', ops, level))
+		assert.equal(granted.includes('draft'), false, level)
+		assert.equal(granted.includes('send'), false, level)
 	}
-	assert.equal(plain(Levels.operationsFor('mail', ops, 'attach_files')).includes('attach_files'), true)
-	assert.match(ctx.McpAdminMailGrants.writeWarning([{ module: 'mail', operation: 'attach_files' }]), /copy readable Files into mail drafts/)
+	assert.equal(plain(Levels.operationsFor('mail', ops, 'draft')).includes('draft'), true)
+	assert.equal(plain(Levels.operationsFor('mail', ops, 'draft')).includes('send'), false)
+	assert.equal(plain(Levels.operationsFor('mail', ops, 'send')).includes('send'), true)
+	assert.match(ctx.McpAdminMailGrants.writeWarning([{ module: 'mail', operation: 'send' }]), /hidden instructions/, 'sending is a warned write')
 })

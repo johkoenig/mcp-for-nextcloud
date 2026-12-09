@@ -258,12 +258,20 @@ class PolicyResolver {
 		}
 	}
 
-	/** @return list<string> every user policy key: eligibility, connection and each catalog grant */
+	/**
+	 * Every user policy key: eligibility, connection, each catalog grant and every legacy grant key a rename maps
+	 * onto ({@see GrantCatalog::LEGACY_OPERATIONS}), so an upgrade reads the saved decision of the old name too.
+	 *
+	 * @return list<string>
+	 */
 	private static function keys(): array {
 		$keys = [GrantPolicy::ELIGIBLE_KEY, GrantPolicy::CONNECTED_KEY];
 		foreach (GrantCatalog::CATALOG as $module => $operations) {
 			foreach ($operations as $operation) {
 				$keys[] = 'grant_' . $module . '_' . $operation;
+				foreach (GrantCatalog::legacyOperations($module, $operation) as $legacy) {
+					$keys[] = 'grant_' . $module . '_' . $legacy;
+				}
 			}
 		}
 		return $keys;

@@ -42,6 +42,8 @@ final class MailDraftRequest {
 	 * @param array<string,mixed> $htmlDetails HTML preview and removal report
 	 * @param list<string> $attachmentPaths Requested Files paths
 	 * @param list<array<string,mixed>> $attachmentFiles Authorized metadata snapshots
+	 * @param int|null $replyTo Id of the message this draft answers, read through mail.read; null for a new draft
+	 * @param string|null $inReplyTo Message-ID of the message answered, resolved from $replyTo; null for a new draft
 	 * @return void
 	 */
 	private function __construct(
@@ -52,6 +54,8 @@ final class MailDraftRequest {
 		public readonly array $htmlDetails = [],
 		public readonly array $attachmentPaths = [],
 		public readonly array $attachmentFiles = [],
+		public readonly ?int $replyTo = null,
+		public readonly ?string $inReplyTo = null,
 	) {
 	}
 
@@ -89,7 +93,11 @@ final class MailDraftRequest {
 		if (mb_strlen($body) > self::MAX_BODY) {
 			throw new ArgumentValidationException('Invalid argument: body', 'body', MailDraftMessages::htmlTooLong());
 		}
-		return new self($recipients, $subject, $body, $arguments['html'] ?? false, [], \OCA\Mcp\Modules\Mail\Attaching\MailFileArguments::paths($arguments));
+		$replyTo = $arguments['reply_to'] ?? null;
+		if ($replyTo !== null && (!is_int($replyTo) || $replyTo < 1)) {
+			throw new ArgumentValidationException('Invalid argument: reply_to', 'reply_to');
+		}
+		return new self($recipients, $subject, $body, $arguments['html'] ?? false, [], \OCA\Mcp\Modules\Mail\Attaching\MailFileArguments::paths($arguments), [], $replyTo);
 	}
 
 	/**
@@ -105,12 +113,17 @@ final class MailDraftRequest {
 		}
 		$result = $sanitizer->sanitize($this->body);
 		return new self($this->recipients, $this->subject, $result['body'], true,
-			\OCA\Mcp\Modules\Mail\Presentation\MailDraftHtmlView::fields($result), $this->attachmentPaths, $this->attachmentFiles);
+			\OCA\Mcp\Modules\Mail\Presentation\MailDraftHtmlView::fields($result), $this->attachmentPaths, $this->attachmentFiles, $this->replyTo, $this->inReplyTo);
 	}
 
 	/** @param list<array<string,mixed>> $files Authorized attachment snapshots. @return self Draft with the exact files covered by confirmation. */
 	public function withFiles(array $files): self {
-		return new self($this->recipients, $this->subject, $this->body, $this->html, $this->htmlDetails, $this->attachmentPaths, $files);
+		return new self($this->recipients, $this->subject, $this->body, $this->html, $this->htmlDetails, $this->attachmentPaths, $files, $this->replyTo, $this->inReplyTo);
+	}
+
+	/** @param string $inReplyTo Message-ID of the answered message. @return self Draft carrying the reply reference. */
+	public function withReplyTo(string $inReplyTo): self {
+		return new self($this->recipients, $this->subject, $this->body, $this->html, $this->htmlDetails, $this->attachmentPaths, $this->attachmentFiles, $this->replyTo, $inReplyTo);
 	}
 
 	/**

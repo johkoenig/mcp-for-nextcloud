@@ -16,7 +16,7 @@ use OCA\Mcp\Modules\Mail\Integration\{MailBodyReader, MailSendOutbox};
 use OCA\Mcp\Modules\Mail\Locating\MailMessageLocator;
 use OCA\Mcp\Modules\Mail\Moving\MailMoveTools;
 use OCA\Mcp\Modules\Mail\Presentation\{MailMessages, MailMoveMessages};
-use OCA\Mcp\Modules\Mail\Replying\{MailReplyPlan, MailReplySource, ReplyMessageHandler, ReplyMessagePreview};
+use OCA\Mcp\Modules\Mail\Replying\{MailReplyPlan, MailReplySource};
 use OCA\Mcp\Modules\Mail\Sending\{MailSendAccount, MailSendTools};
 use OCA\Mcp\Tests\Unit\Tools\Mail\MailDraftFilesFixture;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -78,7 +78,7 @@ final class MailScopedWritingTest extends TestCase {
 	/** @return void MA-56 Files inspection/copies are unreachable when the target account has left the scope */
 	public function testAttachedDraftChecksAccountScopeBeforeReadingOrCopyingFiles(): void {
 		[$preview, $effect] = $this->work('draft');
-		$this->world->grants->setGrant('alice', 'mail', 'attach_files', true);
+		$this->world->grants->setGrant('alice', 'mail', 'draft', true);
 		$this->world->allowed = [];
 		$args = $this->arguments('draft', 11, 50) + ['attachments' => ['/source.txt']];
 		// The fixture's Files source throws on ANY inspection/content call, so reaching it cannot look like this refusal.
@@ -150,8 +150,11 @@ final class MailScopedWritingTest extends TestCase {
 			$source = new MailReplySource($w->grants, new MailMessageLocator($w->accounts, $w->messages),
 				new MailSendAccount($w->accounts, $w->messages), new MailBodyReader($w->app));
 			$plans = new MailReplyPlan($w->states, $w->grants, $w->apps);
-			return [fn (array $args): array => (new ReplyMessagePreview($source, $plans))->plan($args, 'alice'),
-				fn (array $args): array => (new ReplyMessageHandler($source, $plans, new MailSendOutbox($w->app), $w->app))->handle($args, 'alice')];
+			$sendPlan = new \OCA\Mcp\Modules\Mail\Sending\MailSendPlan($w->states, $w->grants, $w->apps);
+			$account = new MailSendAccount($w->accounts, $w->messages);
+			$outbox = new MailSendOutbox($w->app);
+			return [fn (array $args): array => (new \OCA\Mcp\Modules\Mail\Sending\SendMessagePreview($account, $sendPlan, $source, $plans))->plan($args, 'alice'),
+				fn (array $args): array => (new \OCA\Mcp\Modules\Mail\Sending\SendMessageHandler($account, $sendPlan, $outbox, $w->app, $source, $plans))->handle($args, 'alice')];
 		}
 		$events = $this->createStub(IEventDispatcher::class);
 		$tool = match ($kind) {
@@ -169,7 +172,7 @@ final class MailScopedWritingTest extends TestCase {
 	private function arguments(string $kind, int $account, int $message): array {
 		return match ($kind) {
 			'draft', 'send' => ['account_id' => $account, 'to' => ['carol@example.com'], 'subject' => 'Scope proof', 'body' => 'Hello'],
-			'reply' => ['message_id' => $message, 'body' => 'Hello'],
+			'reply' => ['account_id' => 11, 'reply_to' => $message, 'body' => 'Hello'],
 			'flags' => ['message_id' => $message, 'seen' => true],
 			'move' => ['message_id' => $message, 'mailbox_id' => 4],
 		};

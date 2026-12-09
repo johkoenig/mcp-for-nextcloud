@@ -20,7 +20,7 @@ final class LegacyCatalogContractTest extends TestCase {
 			'files' => ['read', 'edit', 'delete'],
 			'notes' => ['read', 'create'],
 			'calendar' => ['read'],
-			'mail' => ['read', 'messages', 'attachments', 'flags', 'move', 'draft', 'send'],
+			'mail' => ['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft', 'send'],
 			'tables' => ['read', 'create', 'edit', 'schema', 'share'],
 			'forms' => ['read', 'results', 'create', 'edit'],
 			'polls' => ['read', 'results', 'links', 'create', 'configure', 'options', 'options.remove', 'share', 'invite'],

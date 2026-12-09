@@ -14,8 +14,8 @@ use OCA\Mcp\Mcp\Tools\Results\ToolFailure;
 use OCA\Mcp\Modules\Mail\Integration\{MailBodyReader, MailGateway, MailMessageGateway, MailSendOutbox};
 use OCA\Mcp\Modules\Mail\Locating\MailMessageLocator;
 use OCA\Mcp\Modules\Mail\Presentation\{MailMessages, MailReplyMessages, MailReplyPlanRenderer, MailSendMessages};
-use OCA\Mcp\Modules\Mail\Replying\{MailReplyPlan, MailReplySource, ReplyMessageHandler, ReplyMessagePreview};
-use OCA\Mcp\Modules\Mail\Sending\MailSendAccount;
+use OCA\Mcp\Modules\Mail\Replying\{MailReplyPlan, MailReplySource};
+use OCA\Mcp\Modules\Mail\Sending\{MailSendAccount, MailSendPlan, SendMessageHandler, SendMessagePreview};
 use OCA\Mcp\Tests\Unit\InMemoryConfig;
 use OCA\Mcp\Tests\Unit\OAuth\Storage\InMemoryOAuthStore;
 use OCA\Mcp\Tests\Unit\Tools\Mail\FakeMailMessageApp;
@@ -24,15 +24,15 @@ use OCP\IConfig;
 use PHPUnit\Framework\TestCase;
 
 /**
- * mail_reply_message against a Mail app in memory. The plan reads the message answered and its envelope, never its
- * body, writes nothing and always warns about the native answered flag; the confirmed call reads everything again,
- * saves one outgoing message with the answered Message-ID and sends it once. Without the messages permission, for a
- * message of another user, without a usable Message-ID, after a change on the server or of the plan, nothing reaches
- * the Outbox, and an uncertain send is reported without a second attempt.
+ * A reply through mail_send_message with reply_to, against a Mail app in memory. The plan reads the message answered
+ * and its envelope, never its body, writes nothing and always warns about the native answered flag; the confirmed call
+ * reads everything again, saves one outgoing message with the answered Message-ID and sends it once. Without the read
+ * permission, for a message of another user, without a usable Message-ID, after a change on the server or of the plan,
+ * nothing reaches the Outbox, and an uncertain send is reported without a second attempt.
  */
 final class MailReplyToolTest extends TestCase {
 	/** The reply of most tests. */
-	private const REPLY = ['message_id' => 50, 'body' => "Thanks, Carol.\n"];
+	private const REPLY = ['account_id' => 11, 'reply_to' => 50, 'body' => "Thanks, Carol.\n"];
 
 	/** The app in memory. */
 	private FakeMailMessageApp $app;
@@ -54,7 +54,7 @@ final class MailReplyToolTest extends TestCase {
 			'to' => [['Alice', 'alice@example.com'], ['Dave', 'dave@example.com']], 'cc' => [['Erin', 'erin@example.com']], 'bcc' => [['Hidden', 'hidden@example.com']]]);
 		$this->app->withMessage(9, ['id' => 90]);
 		$this->policy = InMemoryConfig::policy((new InMemoryConfig())->mock($this), new InMemoryOAuthStore());
-		$this->policy->setGrant('alice', 'mail', 'messages', true);
+		$this->policy->setGrant('alice', 'mail', 'read', true);
 	}
 
 	/**
@@ -139,10 +139,10 @@ final class MailReplyToolTest extends TestCase {
 	 * @return void
 	 */
 	public function testRefusalsReadNothingFromTheServerAndSendNothing(): void {
-		$this->policy->setGrant('alice', 'mail', 'messages', false);
+		$this->policy->setGrant('alice', 'mail', 'read', false);
 		$this->assertRefused(MailReplyMessages::needsMessages(), self::REPLY);
-		$this->policy->setGrant('alice', 'mail', 'messages', true);
-		$this->assertRefused(MailMessages::messageNotFound(), ['message_id' => 90] + self::REPLY);
+		$this->policy->setGrant('alice', 'mail', 'read', true);
+		$this->assertRefused(MailMessages::messageNotFound(), ['reply_to' => 90] + self::REPLY);
 		foreach ([null, '', "<a@example.com>\r\nBcc: spy@example.com", '<a b@example.com>', 'not-a-message-id', '<one@example.com><two@example.com>',
 			'a@example.com', '<ab>', '<a@b@example.com>', '<a@example.com', '<<a@example.com>>', "\r\n<a@example.com>"] as $messageId) {
 			$this->app->messages[50]['messageId'] = $messageId;
@@ -197,14 +197,16 @@ final class MailReplyToolTest extends TestCase {
 		return json_decode($result['content'][0]['text'], true, 512, JSON_THROW_ON_ERROR);
 	}
 
-	/** @return ReplyMessagePreview the preview over the app in memory */
-	private function preview(): ReplyMessagePreview {
-		return new ReplyMessagePreview($this->source(), $this->plans());
+	/** @return SendMessagePreview the preview over the app in memory */
+	private function preview(): SendMessagePreview {
+		$accounts = new MailSendAccount(new MailGateway($this->app), new MailMessageGateway($this->app));
+		return new SendMessagePreview($accounts, new MailSendPlan(new PlanState($this->config()), $this->policy, $this->apps()), $this->source(), $this->plans());
 	}
 
-	/** @return ReplyMessageHandler the effect over the app in memory */
-	private function handler(): ReplyMessageHandler {
-		return new ReplyMessageHandler($this->source(), $this->plans(), new MailSendOutbox($this->app), $this->app);
+	/** @return SendMessageHandler the effect over the app in memory */
+	private function handler(): SendMessageHandler {
+		$accounts = new MailSendAccount(new MailGateway($this->app), new MailMessageGateway($this->app));
+		return new SendMessageHandler($accounts, new MailSendPlan(new PlanState($this->config()), $this->policy, $this->apps()), new MailSendOutbox($this->app), $this->app, $this->source(), $this->plans());
 	}
 
 	/** @return MailReplySource the message answered, read from the app in memory */
@@ -214,12 +216,22 @@ final class MailReplyToolTest extends TestCase {
 		return new MailReplySource($this->policy, new MailMessageLocator($accounts, $messages), new MailSendAccount($accounts, $messages), new MailBodyReader($this->app));
 	}
 
-	/** @return MailReplyPlan the plans, with a stable instance secret and Mail 5.12.5 */
+	/** @return MailReplyPlan the reply plans, with a stable instance secret and Mail 5.12.5 */
 	private function plans(): MailReplyPlan {
+		return new MailReplyPlan(new PlanState($this->config()), $this->policy, $this->apps());
+	}
+
+	/** @return IConfig stub with a stable instance secret */
+	private function config(): IConfig {
 		$config = $this->createStub(IConfig::class);
 		$config->method('getSystemValueString')->willReturn('instance-secret');
+		return $config;
+	}
+
+	/** @return IAppManager stub reporting Mail 5.12.5 */
+	private function apps(): IAppManager {
 		$apps = $this->createStub(IAppManager::class);
 		$apps->method('getAppVersion')->willReturn('5.12.5');
-		return new MailReplyPlan(new PlanState($config), $this->policy, $apps);
+		return $apps;
 	}
 }

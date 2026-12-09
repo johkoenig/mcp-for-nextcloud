@@ -13,13 +13,13 @@ use OCA\Mcp\Tests\Unit\Tools\Mail\{FakeMailMessageApp, MailMessageToolsRegistryT
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** A Files attachment must never be silently discarded by a draft, send or reply. */
+/** A Files attachment must never be silently discarded by a draft or a send. */
 final class MailFileAttachmentRefusalTest extends TestCase {
 	/** @return iterable<string,array{string,array<string,mixed>}> Calls whose attachments cannot be accepted. */
 	public static function refusedCalls(): iterable {
-		yield 'draft without attach_files grant' => ['mail_create_draft', ['account_id' => 1, 'to' => ['bob@example.com'], 'subject' => 'Proof']];
+		yield 'draft without Files read grant' => ['mail_create_draft', ['account_id' => 1, 'to' => ['bob@example.com'], 'subject' => 'Proof']];
 		yield 'direct send is unavailable' => ['mail_send_message', ['account_id' => 1, 'to' => ['bob@example.com'], 'subject' => 'Proof', 'body' => 'See the file']];
-		yield 'direct reply is unavailable' => ['mail_reply_message', ['message_id' => 50, 'body' => 'See the file']];
+		yield 'a reply send is unavailable' => ['mail_send_message', ['account_id' => 1, 'reply_to' => 50, 'body' => 'See the file']];
 	}
 
 	/**
@@ -30,7 +30,7 @@ final class MailFileAttachmentRefusalTest extends TestCase {
 	#[DataProvider('refusedCalls')]
 	public function testAttachmentCannotBeIgnored(string $tool, array $arguments): void {
 		$policy = InMemoryConfig::policy((new InMemoryConfig())->mock($this), new InMemoryOAuthStore());
-		foreach (['read', 'messages', 'draft', 'send', 'reply'] as $operation) {
+		foreach (['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft', 'send'] as $operation) {
 			$policy->setGrant('alice', 'mail', $operation, true);
 		}
 		$app = (new FakeMailMessageApp())->withAccount(1, 'alice', 'Work', 'alice@example.com')

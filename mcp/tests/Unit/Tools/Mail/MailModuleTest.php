@@ -32,7 +32,7 @@ final class MailModuleTest extends TestCase {
 	private const TOOLS = ['mail_list_accounts', 'mail_list_mailboxes'];
 
 	/**
-	 * Every tool carries the Mail app id and a closed schema; all but the flag, move, draft, send, save and reply tools read and never ask for confirm.
+	 * Every tool carries the Mail app id and a closed schema; all but the flag, move, draft, send and save tools read and never ask for confirm.
 	 *
 	 * @return void
 	 */
@@ -44,13 +44,13 @@ final class MailModuleTest extends TestCase {
 			$this->assertSame('mail', $definition['module']);
 			$this->assertSame('mail', $definition['app']);
 			$this->assertFalse($definition['inputSchema']['additionalProperties']);
-			$write = ['mail_set_flags' => 'flags', 'mail_move_message' => 'move', 'mail_create_draft' => 'draft', 'mail_send_message' => 'send', 'mail_save_attachment' => 'save', 'mail_reply_message' => 'reply'][$definition['name']] ?? null;
+			$write = ['mail_set_flags' => 'flags', 'mail_move_message' => 'move', 'mail_create_draft' => 'draft', 'mail_send_message' => 'send', 'mail_save_attachment' => 'save_attachments', 'mail_send_draft' => 'send'][$definition['name']] ?? null;
 			if ($write !== null) {
 				$this->assertSame($write, $definition['operation']);
 				$this->assertTrue(WriteGate::isWrite($definition));
 				continue;
 			}
-			$this->assertSame('read', $definition['operation']);
+			$this->assertSame($definition['name'] === 'mail_read_attachment' ? 'read_attachments' : 'read', $definition['operation']);
 			$this->assertFalse(WriteGate::isWrite($definition), $definition['name']);
 			$this->assertArrayNotHasKey('confirm', (array)$definition['inputSchema']['properties']);
 		}
@@ -59,15 +59,16 @@ final class MailModuleTest extends TestCase {
 	}
 
 	/**
-	 * The grant catalog for Mail: `read`, granted by default like the other reads, `messages` (see
-	 * MailMessageToolsRegistryTest), `attachments` (see MailAttachmentToolsRegistryTest) and the writes `flags` (see
-	 * MailFlagToolsRegistryTest), `move` (see MailMoveToolsRegistryTest), `draft` (see MailDraftToolsRegistryTest), `send` (see
-	 * MailSendToolsRegistryTest), `save` and `reply` (see Unit/Modules/Mail/MailReplyGrantTest).
+	 * The grant catalog for Mail: `read`, granted by default like the other reads and covering accounts, folders and
+	 * messages (see MailMessageToolsRegistryTest), `read_attachments` (see MailAttachmentToolsRegistryTest) and the
+	 * writes `flags` (see MailFlagToolsRegistryTest), `move` (see MailMoveToolsRegistryTest), `draft` (see
+	 * MailDraftToolsRegistryTest), `send` (see MailSendToolsRegistryTest, including replies, see
+	 * Unit/Modules/Mail/MailReplyGrantTest) and `save_attachments`.
 	 *
 	 * @return void
 	 */
 	public function testTheCatalogOffersReadingMailAndItsWrites(): void {
-		$this->assertSame(['read', 'messages', 'attachments', 'flags', 'move', 'draft', 'send', 'save', 'reply', 'attach_files'], GrantCatalog::CATALOG['mail']);
+		$this->assertSame(['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft', 'send'], GrantCatalog::CATALOG['mail']);
 		$this->assertNotContains('mail', GrantPolicy::DENIED_READS);
 		$policy = InMemoryConfig::policy((new InMemoryConfig())->mock($this), new InMemoryOAuthStore());
 		$this->assertTrue($policy->granted('alice', 'mail', 'read'));

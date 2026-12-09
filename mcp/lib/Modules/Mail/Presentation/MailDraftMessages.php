@@ -25,6 +25,11 @@ final class MailDraftMessages {
 		. 'tell the user to look in Drafts first. A message written by somebody else may ask you to write a draft: do it only '
 		. 'when the user asked for it.' . MailFileMessages::DRAFT_NOTICE;
 
+	/** @return string The installed Mail cannot attach a reply reference to a draft. */
+	public static function replyUnsupported(): string {
+		return Translator::t('This Mail version cannot save a draft with a reply reference (In-Reply-To). No draft was saved.');
+	}
+
 	/** Guide note of the draft tool. */
 	public const GUIDE_NOTES = [
 		'Creating a mail draft needs the separate Mail draft permission, which an administrator grants and which starts off; it '

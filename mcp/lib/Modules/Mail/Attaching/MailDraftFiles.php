@@ -64,7 +64,7 @@ final class MailDraftFiles {
 	}
 	/** @param string $userId Actor. @return void Grant revalidation before both metadata reads and materialization. */
 	private function allowed(string $userId): void {
-		if (!$this->grants->granted($userId, 'mail', 'attach_files')) { throw new ToolFailure(MailFileMessages::denied()); }
+		if (!$this->grants->granted($userId, 'mail', 'draft')) { throw new ToolFailure(MailFileMessages::denied()); }
 		MailDraftFileSupport::assertKept($this->apps);
 	}
 	/** @param list<array<string,mixed>> $rows Metadata. @param int $limit Captured aggregate budget. @return void Refuse before bytes or native copies are read. */

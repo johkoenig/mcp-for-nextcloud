@@ -16,6 +16,7 @@ use OCA\Mcp\Modules\Mail\Integration\MailDraftStore;
 use OCA\Mcp\Modules\Mail\MailLinks;
 use OCA\Mcp\Modules\Mail\Integration\MailGateway;
 use OCA\Mcp\Modules\Mail\Presentation\MailMessages;
+use OCA\Mcp\Modules\Mail\Replying\MailReplySource;
 use OCA\Mcp\Modules\Mail\MailUnavailableException;
 use OCA\Mcp\Mcp\Confirmation\PlanChanged;
 use OCA\Mcp\Mcp\Confirmation\PlanState;
@@ -50,6 +51,7 @@ final class CreateDraftHandler {
 	 * @param MailDraftHtml $html restricted draft sanitization pipeline
 	 * @param IAppManager $apps app manager, for the installed Mail version
 	 * @param \OCA\Mcp\Modules\Mail\Integration\MailAttachedDraftStore $attached Native attachment draft save and read-back
+	 * @param MailReplySource $replySource the message a reply_to answers, read again with mail.read
 	 * @return void
 	 */
 	public function __construct(
@@ -60,6 +62,7 @@ final class CreateDraftHandler {
 		private IAppManager $apps,
 		private MailDraftHtml $html,
 		private \OCA\Mcp\Modules\Mail\Integration\MailAttachedDraftStore $attached,
+		private MailReplySource $replySource,
 	) {
 	}
 
@@ -84,6 +87,9 @@ final class CreateDraftHandler {
 		MailDraftBcc::assertKept($draft, $this->apps);
 		[$account, $drafts] = $this->accounts->resolve($userId, (int)$arguments['account_id']);
 		$draft = $this->plans->withFiles($userId, $draft->sanitized($this->html));
+		if ($draft->replyTo !== null) {
+			$draft = $draft->withReplyTo($this->replySource->read($userId, $draft->replyTo)['inReplyTo']);
+		}
 		if (!PlanState::matches($this->plans->state($userId, $account, $drafts, $draft), $arguments)) {
 			throw new PlanChanged($this->plans->plan($userId, $account, $drafts, $draft, true));
 		}

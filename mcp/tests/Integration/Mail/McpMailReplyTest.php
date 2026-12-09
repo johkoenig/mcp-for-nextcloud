@@ -22,7 +22,7 @@ final class McpMailReplyTest extends IntegrationTestCase {
 	use MailSinkSessions;
 
 	/** Tool under test. */
-	private const TOOL = 'mail_reply_message';
+	private const TOOL = 'mail_send_message';
 
 	/** @return void grant only the reply and the reading it requires in a Mail cell */
 	protected function setUp(): void {
@@ -30,7 +30,7 @@ final class McpMailReplyTest extends IntegrationTestCase {
 		if (getenv('MCP_IT_WITH_MAIL') !== '1') {
 			$this->markTestSkipped('Opt-in disposable Mail cell only');
 		}
-		foreach (['reply', 'messages'] as $operation) {
+		foreach (['send', 'read'] as $operation) {
 			Server::get(GrantPolicy::class)->setGrant(MailActor::ALICE, 'mail', $operation, true);
 		}
 	}
@@ -38,7 +38,7 @@ final class McpMailReplyTest extends IntegrationTestCase {
 	/** @return void leave the grants as the other Mail tests expect */
 	protected function tearDown(): void {
 		if (getenv('MCP_IT_WITH_MAIL') === '1') {
-			foreach (['reply', 'messages'] as $operation) {
+			foreach (['send', 'read'] as $operation) {
 				Server::get(GrantPolicy::class)->setGrant(MailActor::ALICE, 'mail', $operation, false);
 			}
 		}
@@ -81,7 +81,7 @@ final class McpMailReplyTest extends IntegrationTestCase {
 	public function testChangedPlanAndForeignSourceHaveNoEffects(): void {
 		$fixture = MailActor::run(MailActor::ALICE, 'reply-fixture');
 		$foreign = MailActor::run(MailActor::BOB, 'reply-fixture');
-		$args = ['message_id' => $fixture['messages'][$fixture['source']]['id'], 'body' => 'Approved text.'];
+		$args = ['reply_to' => $fixture['messages'][$fixture['source']]['id'], 'body' => 'Approved text.'];
 		$plan = $this->call($args);
 		$this->assertTrue($plan['structuredContent']['requiresConfirmation']);
 		$imap = $this->imap();
@@ -90,7 +90,7 @@ final class McpMailReplyTest extends IntegrationTestCase {
 			$changed = $this->call(['body' => 'Unapproved text.'] + $args + ['confirm' => true, PlanState::ARGUMENT => $plan['structuredContent'][PlanState::ARGUMENT]]);
 			$this->assertSame(MailReplyMessages::planChanged(), $changed['structuredContent']['warnings'][0]['message']);
 			$this->assertTrue($changed['structuredContent']['requiresConfirmation']);
-			$theirs = $this->call(['message_id' => $foreign['messages'][$foreign['source']]['id'], 'body' => 'Not ours.']);
+			$theirs = $this->call(['reply_to' => $foreign['messages'][$foreign['source']]['id'], 'body' => 'Not ours.']);
 			$missing = $this->call(['message_id' => 987654321, 'body' => 'Not ours.']);
 			$this->assertSame(['content' => [['type' => 'text', 'text' => MailMessages::messageNotFound()]], 'isError' => true], $theirs);
 			$this->assertSame($missing, $theirs);
@@ -104,7 +104,7 @@ final class McpMailReplyTest extends IntegrationTestCase {
 	public function testUncertainAndRefusedRepliesAreNotRetriedByTheWorker(): void {
 		foreach (['quota@example.com' => ['refused', false, false, 10, false], 'drop@example.com' => ['uncertain', null, null, 13, true]] as $recipient => $expected) {
 			$fixture = MailActor::run(MailActor::ALICE, 'reply-fixture', ['recipient' => $recipient]);
-			$args = ['message_id' => $fixture['messages'][$fixture['source']]['id'], 'body' => 'One attempt only.'];
+			$args = ['reply_to' => $fixture['messages'][$fixture['source']]['id'], 'body' => 'One attempt only.'];
 			$imap = $this->imap();
 			try {
 				$before = $imap->state();

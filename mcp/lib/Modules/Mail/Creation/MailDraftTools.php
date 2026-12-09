@@ -14,8 +14,12 @@ use InvalidArgumentException;
 use OCA\Mcp\Access\Grants\GrantPolicy;
 use OCA\Mcp\Modules\Mail\Creation\CreateDraftHandler;
 use OCA\Mcp\Modules\Mail\MailLinks;
+use OCA\Mcp\Modules\Mail\Integration\MailBodyReader;
 use OCA\Mcp\Modules\Mail\Integration\MailGateway;
 use OCA\Mcp\Modules\Mail\Integration\MailMessageGateway;
+use OCA\Mcp\Modules\Mail\Locating\MailMessageLocator;
+use OCA\Mcp\Modules\Mail\Replying\MailReplySource;
+use OCA\Mcp\Modules\Mail\Sending\MailSendAccount;
 use OCA\Mcp\Modules\Mail\MailModule;
 use OCA\Mcp\Modules\Mail\Integration\MailServices;
 use OCA\Mcp\Mcp\Confirmation\PlanState;
@@ -93,7 +97,7 @@ final class MailDraftTools {
 	 */
 	public function preview(string $name, array $arguments, string $userId): array {
 		if (!self::handles($name)) { throw new InvalidArgumentException('Unknown tool'); }
-		return (new CreateDraftPreview(new MailDraftAccount($this->accounts, new MailDraftFolder($this->messages)), new MailDraftPlan($this->states, $this->grants, $this->files), $this->apps, ($this->html ?? new MailDraftHtml(new \OCA\Mcp\Modules\Mail\Integration\MailDraftHtmlEngine()))))->plan($arguments, $userId);
+		return (new CreateDraftPreview(new MailDraftAccount($this->accounts, new MailDraftFolder($this->messages)), new MailDraftPlan($this->states, $this->grants, $this->files), $this->apps, ($this->html ?? new MailDraftHtml(new \OCA\Mcp\Modules\Mail\Integration\MailDraftHtmlEngine())), $this->replySource()))->plan($arguments, $userId);
 	}
 
 	/**
@@ -125,6 +129,12 @@ final class MailDraftTools {
 			throw new InvalidArgumentException('Unknown tool');
 		}
 		return new CreateDraftHandler(new MailDraftAccount($this->accounts, new MailDraftFolder($this->messages)),
-			new MailDraftPlan($this->states, $this->grants, $this->files), new MailDraftStore($this->services), $this->links, $this->apps, ($this->html ?? new MailDraftHtml(new \OCA\Mcp\Modules\Mail\Integration\MailDraftHtmlEngine())), new \OCA\Mcp\Modules\Mail\Integration\MailAttachedDraftStore($this->services, $this->files, new \OCA\Mcp\Modules\Mail\Integration\MailDraftAttachmentReceipt($this->services)));
+			new MailDraftPlan($this->states, $this->grants, $this->files), new MailDraftStore($this->services), $this->links, $this->apps, ($this->html ?? new MailDraftHtml(new \OCA\Mcp\Modules\Mail\Integration\MailDraftHtmlEngine())), new \OCA\Mcp\Modules\Mail\Integration\MailAttachedDraftStore($this->services, $this->files, new \OCA\Mcp\Modules\Mail\Integration\MailDraftAttachmentReceipt($this->services)), $this->replySource());
+	}
+
+	/** @return MailReplySource the message a reply_to answers, read with mail.read */
+	private function replySource(): MailReplySource {
+		return new MailReplySource($this->grants, new MailMessageLocator($this->accounts, $this->messages),
+			new MailSendAccount($this->accounts, $this->messages), new MailBodyReader($this->services));
 	}
 }

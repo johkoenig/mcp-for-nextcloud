@@ -70,7 +70,7 @@ class MailDraftPlan {
 		return [
 			'action' => self::TOOL,
 			'target' => $target,
-			'draft' => $draft->recipients + ['subject' => $draft->subject, 'body' => $draft->body, 'html' => $draft->html] + $draft->htmlDetails + ($draft->attachmentFiles === [] ? [] : ['attachments' => $draft->attachmentFiles]),
+			'draft' => $draft->recipients + ['subject' => $draft->subject, 'body' => $draft->body, 'html' => $draft->html] + $draft->htmlDetails + ($draft->attachmentFiles === [] ? [] : ['attachments' => $draft->attachmentFiles]) + ($draft->replyTo === null ? [] : ['replyTo' => $draft->replyTo]),
 			'message' => CommonMessages::planNothingChanged(),
 			'notes' => [MailDraftMessages::notSent(), MailDraftMessages::eachConfirmCreates(),
 				...($draft->html ? [MailDraftMessages::htmlAlternative(), MailDraftMessages::htmlSignature()] : [])],
@@ -97,6 +97,7 @@ class MailDraftPlan {
 			'body' => hash('sha256', $draft->body),
 			'html' => $draft->html,
 			...($draft->attachmentFiles === [] ? [] : ['attachments' => $draft->attachmentFiles]),
+			...($draft->inReplyTo === null ? [] : ['inReplyTo' => $draft->inReplyTo]),
 		]);
 	}
 }

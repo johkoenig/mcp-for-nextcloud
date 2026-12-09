@@ -15,6 +15,7 @@ use OCA\Mcp\Modules\Mail\Integration\MailSendOutbox;
 use OCA\Mcp\Modules\Mail\Sending\MailSendOutcome;
 use OCA\Mcp\Modules\Mail\Sending\MailSendPlan;
 use OCA\Mcp\Modules\Mail\Sending\MailSendRequest;
+use OCA\Mcp\Modules\Mail\Replying\{MailReplyPlan, MailReplyRecipients, MailReplyRequest, MailReplySource};
 use OCA\Mcp\Mcp\Confirmation\PlanChanged;
 use OCA\Mcp\Mcp\Confirmation\PlanState;
 use OCA\Mcp\Mcp\Tools\Results\ToolFailure;
@@ -25,8 +26,10 @@ final class SendMessagePreview {
 	/**
 	 * @param MailSendAccount $accounts actor account and Sent folder
 	 * @param MailSendPlan $plans send snapshot and PlanState
+	 * @param MailReplySource $replySource the message a reply_to answers, read with mail.read
+	 * @param MailReplyPlan $replyPlans reply plan and PlanState
 	 */
-	public function __construct(private MailSendAccount $accounts, private MailSendPlan $plans) {}
+	public function __construct(private MailSendAccount $accounts, private MailSendPlan $plans, private MailReplySource $replySource, private MailReplyPlan $replyPlans) {}
 
 	/**
 	 * The plan of a call without confirm.
@@ -40,6 +43,18 @@ final class SendMessagePreview {
 	 */
 	public function plan(array $arguments, string $userId): array {
 		$message = MailSendRequest::from($arguments);
+		if ($message->replyTo !== null) {
+			$source = $this->replySource->read($userId, $message->replyTo);
+			$reply = MailReplyRecipients::of($source['original'], $source['from']['senderAddress'], self::replyRequest($arguments, $message));
+			return $this->replyPlans->plan($userId, $source, $reply);
+		}
 		return $this->plans->plan($userId, $this->accounts->resolve($userId, (int)$arguments['account_id']), $message);
+	}
+
+	/** @param array<string, mixed> $arguments validated tool arguments @param MailSendRequest $message the request @return MailReplyRequest what the user asked of the reply */
+	private static function replyRequest(array $arguments, MailSendRequest $message): MailReplyRequest {
+		return MailReplyRequest::from(['message_id' => $message->replyTo, 'reply_all' => $message->replyAll,
+			'cc' => $arguments['cc'] ?? [], 'bcc' => $arguments['bcc'] ?? [],
+			...array_key_exists('subject', $arguments) ? ['subject' => $arguments['subject']] : [], 'body' => $arguments['body'] ?? '']);
 	}
 }

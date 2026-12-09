@@ -31,8 +31,8 @@ final class MailAttachmentMessages {
 
 	/** Guide note of the attachment tool. */
 	public const GUIDE_NOTES = [
-		'Reading the text of an attachment needs the separate Attachments permission, which an administrator grants; the '
-			. 'Messages permission alone does not open attachments. It needs Mail 5.10.11 or later, and only text comes back.',
+		'Reading the text of an attachment needs the separate Read attachments permission, which an administrator grants; the '
+			. 'Read permission alone does not open attachments. It needs Mail 5.10.11 or later, and only text comes back.',
 	];
 
 	/**

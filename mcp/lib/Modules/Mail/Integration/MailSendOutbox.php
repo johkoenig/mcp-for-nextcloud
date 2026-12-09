@@ -77,4 +77,42 @@ class MailSendOutbox {
 			'outboxId' => $id === null ? null : (int)$id,
 		];
 	}
+
+	/**
+	 * Sends one saved draft the way the Mail app sends it from its Outbox (OutboxService::handleDraft()), then reads back
+	 * what the send chain recorded on the message. A failure of either call may come after the SMTP server accepted the
+	 * message, so it is reported as uncertain, never as not sent; nothing is deleted or retried here.
+	 *
+	 * @param string $userId authenticated user UID
+	 * @param object $account OCA\Mail\Account the user owns, the draft's account
+	 * @param int $draftId id of the saved draft (a LocalMessage of type draft)
+	 * @return array{status:int|null, raw:string|null, outboxId:int|null} the status the send chain recorded, the message as
+	 *     the Mail app built it (null when it did not) and the draft id
+	 * @throws ToolFailure when the send or the read-back failed (outcome unknown)
+	 * @throws MailUnavailableException when Mail is not available for the user
+	 */
+	public function sendDraft(string $userId, object $account, int $draftId): array {
+		$outbox = $this->services->outboxService($userId);
+		try {
+			$outbox->handleDraft($account, $draftId);
+		} catch (\Throwable $e) {
+			// Never the exception's message, which can carry mailbox data.
+			throw new ToolFailure(MailSendMessages::uncertain(), 0, $e);
+		}
+		try {
+			$message = $outbox->getMessage($draftId, $userId);
+		} catch (\Throwable $e) {
+			throw new ToolFailure(MailSendMessages::uncertain(), 0, $e);
+		}
+		if ($message === null) {
+			throw new ToolFailure(MailSendMessages::uncertain());
+		}
+		$status = $message->getStatus();
+		$raw = $message->getRaw();
+		return [
+			'status' => $status === null ? null : (int)$status,
+			'raw' => is_string($raw) && $raw !== '' ? $raw : null,
+			'outboxId' => $draftId,
+		];
+	}
 }

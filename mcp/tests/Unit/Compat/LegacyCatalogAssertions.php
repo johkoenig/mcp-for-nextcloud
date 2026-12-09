@@ -16,7 +16,7 @@ use UnexpectedValueException;
 final class LegacyCatalogAssertions {
 	/** @var array<string, list<string>> Explicit operations added after the released baseline. */
 	private const MODULES = [
-		'mail' => ['read', 'messages', 'attachments', 'flags', 'move', 'draft', 'send'],
+		'mail' => ['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft', 'send'],
 		'tables' => ['read', 'create', 'edit', 'schema', 'share'],
 		'forms' => ['read', 'results', 'create', 'edit'],
 		'polls' => ['read', 'results', 'links', 'create', 'configure', 'options', 'options.remove', 'share', 'invite'],

@@ -73,15 +73,15 @@ final class MailFlagToolsTest extends TestCase {
 		$this->assertSame([['flag' => 'seen', 'from' => MailFlagMessages::state('seen', false), 'to' => MailFlagMessages::state('seen', true)]], $plan['changes']);
 		$this->assertSame([['flag' => 'flagged', 'state' => MailFlagMessages::state('flagged', false)]], $plan['unchanged']);
 		$this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $plan[PlanState::ARGUMENT]);
-		$this->assertArrayNotHasKey('notice', $plan, 'no sender text in the plan without mail.messages');
+		$this->assertArrayNotHasKey('notice', $plan, 'no sender text in the plan without mail.read');
 
-		$this->policy->setGrant('alice', 'mail', 'messages', true);
+		$this->policy->setGrant('alice', 'mail', 'read', true);
 		$plan = $this->tools()->preview('mail_set_flags', ['message_id' => 7, 'seen' => true], 'alice');
 		$this->assertSame('Budget review', $plan['target']['subject']);
 		$this->assertSame(MailMessages::UNTRUSTED_NOTICE, $plan['notice']);
 
 		$this->policy->setGrant('alice', 'mail', 'read', false);
-		$this->policy->setGrant('alice', 'mail', 'messages', false);
+		$this->policy->setGrant('alice', 'mail', 'read', false);
 		$this->assertSame(['messageId' => 7, 'accountId' => 11, 'mailboxId' => 1], $this->tools()->preview('mail_set_flags', ['message_id' => 7, 'seen' => true], 'alice')['target']);
 	}
 

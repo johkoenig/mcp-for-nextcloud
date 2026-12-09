@@ -14,8 +14,8 @@ use OCA\Mcp\Modules\Mail\Creation\MailDraftRequest;
 
 /**
  * The message a call asks to send: the same fields and rules as a draft ({@see MailDraftRequest}: plain recipients by
- * field, a one-line subject, a plain text), read through it unchanged, plus what sending needs: at least one recipient.
- * No attachment, reply, forward, HTML or sender other than the account.
+ * field, a one-line subject, a plain text), read through it unchanged, plus what sending needs: at least one recipient,
+ * or a reply_to message whose thread supplies them. No attachment, forward, HTML or sender other than the account.
  */
 final class MailSendRequest {
 	/**
@@ -24,12 +24,16 @@ final class MailSendRequest {
 	 * @param array{to:list<string>, cc:list<string>, bcc:list<string>} $recipients plain addresses by field
 	 * @param string $subject one line
 	 * @param string $body plain text
+	 * @param int|null $replyTo id of the message answered in its thread, null for a new message
+	 * @param bool $replyAll whether the other recipients of the answered message are answered too
 	 * @return void
 	 */
 	private function __construct(
 		public readonly array $recipients,
 		public readonly string $subject,
 		public readonly string $body,
+		public readonly ?int $replyTo = null,
+		public readonly bool $replyAll = false,
 	) {
 	}
 
@@ -44,10 +48,17 @@ final class MailSendRequest {
 	public static function from(array $arguments): self {
 		\OCA\Mcp\Modules\Mail\Attaching\MailFileArguments::refuseDelivery($arguments);
 		$draft = MailDraftRequest::from($arguments);
-		if ($draft->recipients['to'] === [] && $draft->recipients['cc'] === [] && $draft->recipients['bcc'] === []) {
+		$replyTo = $arguments['reply_to'] ?? null;
+		if ($replyTo !== null && (!is_int($replyTo) || $replyTo < 1)) {
+			throw new ArgumentValidationException('Invalid argument: reply_to', 'reply_to');
+		}
+		if ($replyTo !== null && $draft->recipients['to'] !== []) {
+			throw new ArgumentValidationException('Invalid argument: to', 'to', MailSendMessages::replyToNoExtraTo());
+		}
+		if ($replyTo === null && $draft->recipients['to'] === [] && $draft->recipients['cc'] === [] && $draft->recipients['bcc'] === []) {
 			throw new ArgumentValidationException('Invalid argument: to', 'to', MailSendMessages::noRecipient());
 		}
-		return new self($draft->recipients, $draft->subject, $draft->body);
+		return new self($draft->recipients, $draft->subject, $draft->body, $replyTo, ($arguments['reply_all'] ?? false) === true);
 	}
 
 	/**

@@ -14,10 +14,10 @@ use PHPUnit\Framework\TestCase;
 
 /** Discovery must explain cache freshness without promising an IMAP synchronization deadline. */
 final class MailSyncDiscoveryTest extends TestCase {
-	/** @return void The actual tools/list descriptions include the delay, including reply by cached id. */
+	/** @return void The actual tools/list descriptions include the delay, including a reply by cached id. */
 	public function testDiscoveryExplainsFreshnessAndLiveReads(): void {
 		$policy = InMemoryConfig::policy((new InMemoryConfig())->mock($this), new InMemoryOAuthStore());
-		foreach (['read', 'messages', 'attachments', 'save', 'reply'] as $operation) {
+		foreach (['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft', 'send'] as $operation) {
 			$policy->setGrant('alice', 'mail', $operation, true);
 		}
 		$apps = $this->createMock(\OCP\App\IAppManager::class);
@@ -29,17 +29,17 @@ final class MailSyncDiscoveryTest extends TestCase {
 		$registry = new ToolRegistry([$module], $policy, $apps, $users, new \Psr\Log\NullLogger(), null, MailTestModule::capabilities($apps));
 		$descriptions = array_column($registry->list('alice'), 'description', 'name');
 		foreach (['mail_list_mailboxes', 'mail_list_messages', 'mail_search_messages', 'mail_read_thread', 'mail_read_message',
-			'mail_read_attachment', 'mail_save_attachment', 'mail_reply_message'] as $name) {
+			'mail_read_attachment', 'mail_save_attachment', 'mail_send_draft'] as $name) {
 			self::assertArrayHasKey($name, $descriptions);
 			self::assertStringContainsString('Very recent messages may be missing', $descriptions[$name]);
 			self::assertStringContainsString('instance background jobs and Mail configuration', $descriptions[$name]);
 			self::assertStringContainsString('no guaranteed delay', $descriptions[$name]);
 			self::assertDoesNotMatchRegularExpression('/\b\d+\s+minutes?\b/i', $descriptions[$name]);
 		}
-		foreach (['mail_read_message', 'mail_read_attachment', 'mail_save_attachment', 'mail_reply_message'] as $name) {
+		foreach (['mail_read_message', 'mail_read_attachment', 'mail_save_attachment', 'mail_send_message'] as $name) {
 			self::assertStringContainsString('message_id must already exist in the Mail cache', $descriptions[$name]);
 		}
-		self::assertStringContainsString('envelope from IMAP', $descriptions['mail_reply_message']);
+		self::assertStringContainsString('envelope of a message a send answers', $descriptions['mail_send_message']);
 		self::assertStringContainsString('searched on the mail server', $descriptions['mail_search_messages']);
 		$guide = implode(' ', $module->guideNotes());
 		self::assertStringContainsString('Body searches contact IMAP but return only messages already in the Mail cache', $guide);

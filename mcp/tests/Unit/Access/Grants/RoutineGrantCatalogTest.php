@@ -17,9 +17,9 @@ use PHPUnit\Framework\TestCase;
 
 /** Routine grants are explicit opt-ins, including when an existing installation reads its saved policy. */
 final class RoutineGrantCatalogTest extends TestCase {
-	/** @var array<string,list<string>> Exact approved pairs; Mail saving belongs to MA-2. */
+	/** @var array<string,list<string>> Exact approved pairs; the renamed Mail attachment operations start denied. */
 	private const NEW_GRANTS = [
-		'mail' => ['save'], 'deck' => ['labels'],
+		'mail' => ['read_attachments', 'save_attachments'], 'deck' => ['labels'],
 		'files' => ['tags', 'comments'], 'calendar' => ['availability'],
 		'activity' => ['read'], 'notifications' => ['read', 'dismiss'],
 		'availability' => ['read', 'absence'], 'status' => ['read', 'edit'],
@@ -37,7 +37,7 @@ final class RoutineGrantCatalogTest extends TestCase {
 				self::assertFalse($policy->granted('alice', $module, $operation));
 			}
 		}
-		self::assertTrue(GrantPolicy::inCatalog('mail', 'save'));
+		self::assertTrue(GrantPolicy::inCatalog('mail', 'save_attachments'));
 		self::assertFalse(GrantPolicy::inCatalog('status', 'write'));
 		self::assertFalse(GrantPolicy::inCatalog('absence', 'write'));
 		self::assertSame([], $data->user);

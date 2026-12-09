@@ -93,6 +93,9 @@ final class FakeMailMessageApp extends FakeMailApp {
 	/** @var list<array{id:int, type:int, accountId:int, subject:string, body:string, sendAt:int|null, to:list<array{email:string, label:string}>, cc:list<array{email:string, label:string}>, bcc:list<array{email:string, label:string}>, attachments:array<mixed>}> messages saved to the Outbox */
 	public array $outbox = [];
 
+	/** Saved outbox drafts by id, as FakeOutboxDraft objects. */
+	public array $outboxDrafts = [];
+
 	/** UID the next draft save returns instead of the one it gives the draft; null keeps the real one. */
 	public ?int $draftUidAnswer = null;
 
@@ -331,6 +334,15 @@ final class FakeMailMessageApp extends FakeMailApp {
 	public function outboxService(string $userId): object {
 		$this->assertOn();
 		return new RecordingDouble('OutboxService', [
+			'getMessage' => function (int $id, string $uid): ?object {
+				return $this->outboxDrafts[$id] ?? null;
+			},
+			'handleDraft' => function (object $account, int $draftId): void {
+				$this->journal[] = 'outbox:handleDraft';
+				if (isset($this->outboxDrafts[$draftId])) {
+					$this->outboxDrafts[$draftId]->status = $this->sendOutcome === 'send' ? 1 : 0;
+				}
+			},
 			'saveMessage' => function (object $account, FakeLocalMessage $message, array $to, array $cc, array $bcc, array $attachments): FakeLocalMessage {
 				$this->journal[] = 'outbox:save';
 				if ($this->sendOutcome === 'save') {

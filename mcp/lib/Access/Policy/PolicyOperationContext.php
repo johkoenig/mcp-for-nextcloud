@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace OCA\Mcp\Access\Policy;
 
 use OCA\Mcp\Db\GroupLifeMapper;
+use OCA\Mcp\Access\Grants\GrantCatalog;
 use OCA\Mcp\Access\Grants\GrantPolicy;
 use OCA\Mcp\Access\Policy\Resolution\EffectiveResult;
 use OCA\Mcp\Access\Policy\Resolution\EligibilityResolution;
@@ -156,6 +157,17 @@ final class PolicyOperationContext {
 	private function resolve(string $key, string $module, string $operation, bool $default, bool $inherited = false): GrantResolution {
 		$this->check();
 		$raw = $inherited ? ['present' => false] : ($this->raw[$key] ?? ['present' => false]);
+		if (!$raw['present'] && !$inherited) {
+			// A renamed operation keeps the saved decision of its legacy name when its own key is absent
+			// ({@see \OCA\Mcp\Access\Grants\GrantCatalog::LEGACY_OPERATIONS}).
+			foreach (GrantCatalog::legacyOperations($module, $operation) as $legacy) {
+				$legacyRaw = $this->raw['grant_' . $module . '_' . $legacy] ?? ['present' => false];
+				if ($legacyRaw['present']) {
+					$raw = $legacyRaw;
+					break;
+				}
+			}
+		}
 		if ($raw['present']) {
 			return match ($raw['value']) {
 				'1' => new GrantResolution(true, 'individual_allow', [], $raw),
@@ -163,9 +175,10 @@ final class PolicyOperationContext {
 				default => new GrantResolution(false, 'invalid', [], $raw),
 			};
 		}
+		$grantable = [$operation, ...GrantCatalog::legacyOperations($module, $operation)];
 		$sources = $unknown = [];
 		foreach ($this->candidates as $candidate) {
-			if (!in_array($operation, $candidate['grants'][$module] ?? [], true)) {
+			if (array_intersect($grantable, $candidate['grants'][$module] ?? []) === []) {
 				continue;
 			}
 			if ($candidate['trusted'] && $candidate['state'] === GroupLifeMapper::ACTIVE) {

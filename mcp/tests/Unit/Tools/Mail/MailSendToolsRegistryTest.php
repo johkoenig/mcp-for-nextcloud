@@ -38,7 +38,7 @@ final class MailSendToolsRegistryTest extends TestCase {
 		$this->assertContains('send', GrantCatalog::CATALOG['mail']);
 		$this->assertFalse(GrantPolicy::defaultGranted('mail', 'send'));
 		$policy = InMemoryConfig::policy((new InMemoryConfig())->mock($this), new InMemoryOAuthStore());
-		foreach (['read', 'messages', 'attachments', 'flags', 'move', 'draft'] as $operation) {
+		foreach (['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft'] as $operation) {
 			$policy->setGrant('alice', 'mail', $operation, true);
 		}
 		$this->assertFalse($policy->granted('alice', 'mail', 'send'));

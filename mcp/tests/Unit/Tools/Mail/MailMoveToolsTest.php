@@ -73,7 +73,7 @@ final class MailMoveToolsTest extends TestCase {
 	/**
 	 * Without confirm the plan reads the cache only (no IMAP at all), names the message, the folder it leaves and the
 	 * folder it goes to, and carries its state; paths and the account only with mail.read, the message only with
-	 * mail.messages.
+	 * mail.read.
 	 *
 	 * @return void
 	 */
@@ -86,15 +86,15 @@ final class MailMoveToolsTest extends TestCase {
 		$this->assertTrue($plan['moves']);
 		$this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $plan[PlanState::ARGUMENT]);
 		$this->assertArrayNotHasKey('notes', $plan);
-		$this->assertArrayNotHasKey('notice', $plan, 'no sender text in the plan without mail.messages');
+		$this->assertArrayNotHasKey('notice', $plan, 'no sender text in the plan without mail.read');
 
-		$this->policy->setGrant('alice', 'mail', 'messages', true);
+		$this->policy->setGrant('alice', 'mail', 'read', true);
 		$plan = $this->tools()->preview(self::TOOL, ['message_id' => 7, 'mailbox_id' => 2], 'alice');
 		$this->assertSame('Budget review', $plan['target']['subject']);
 		$this->assertSame(MailMessages::UNTRUSTED_NOTICE, $plan['notice']);
 
 		$this->policy->setGrant('alice', 'mail', 'read', false);
-		$this->policy->setGrant('alice', 'mail', 'messages', false);
+		$this->policy->setGrant('alice', 'mail', 'read', false);
 		$plan = $this->tools()->preview(self::TOOL, ['message_id' => 7, 'mailbox_id' => 2], 'alice');
 		$this->assertSame(['messageId' => 7, 'accountId' => 11], $plan['target']);
 		$this->assertSame(['mailboxId' => 1], $plan['from']);

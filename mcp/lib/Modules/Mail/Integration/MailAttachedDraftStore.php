@@ -52,7 +52,7 @@ final class MailAttachedDraftStore {
 	}
 	/** @param string $userId Actor. @param object $account Owned account. @param MailDraftRequest $draft Approved draft. @param list<array<string,mixed>> $files Verified native copies. @return object Native LocalMessage with native Recipient and LocalAttachment entities. */
 	private function message(string $userId, object $account, MailDraftRequest $draft, array $files): object {
-		$local = $this->services->newOutgoingMessage($userId, (int)$account->getId(), $draft->subject, $draft->body);
+		$local = $this->services->newOutgoingMessage($userId, (int)$account->getId(), $draft->subject, $draft->body, $draft->inReplyTo);
 		$local->setBodyPlain($draft->html ? null : $draft->body);
 		$local->setBodyHtml($draft->html ? $draft->body : null);
 		$local->setHtml($draft->html);

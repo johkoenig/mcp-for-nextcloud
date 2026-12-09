@@ -14,6 +14,7 @@ use OCA\Mcp\Modules\Mail\Creation\MailDraftPlan;
 use OCA\Mcp\Modules\Mail\Creation\MailDraftRequest;
 use OCA\Mcp\Modules\Mail\Integration\MailDraftStore;
 use OCA\Mcp\Modules\Mail\MailLinks;
+use OCA\Mcp\Modules\Mail\Replying\MailReplySource;
 use OCA\Mcp\Modules\Mail\Integration\MailGateway;
 use OCA\Mcp\Modules\Mail\Presentation\MailMessages;
 use OCA\Mcp\Modules\Mail\MailUnavailableException;
@@ -30,9 +31,10 @@ final class CreateDraftPreview {
 	 * @param MailDraftPlan $plans snapshot and PlanState
 	 * @param MailDraftHtml $html restricted draft sanitization pipeline
 	 * @param IAppManager $apps installed Mail version for Bcc preservation
+	 * @param MailReplySource $replySource the message a reply_to answers, read with mail.read
 	 * @return void
 	 */
-	public function __construct(private MailDraftAccount $accounts, private MailDraftPlan $plans, private IAppManager $apps, private MailDraftHtml $html) {}
+	public function __construct(private MailDraftAccount $accounts, private MailDraftPlan $plans, private IAppManager $apps, private MailDraftHtml $html, private MailReplySource $replySource) {}
 
 	/**
 	 * The plan of a call without confirm.
@@ -50,6 +52,9 @@ final class CreateDraftPreview {
 		MailDraftBcc::assertKept($draft, $this->apps);
 		[$account, $drafts] = $this->accounts->resolve($userId, (int)$arguments['account_id']);
 		$draft = $this->plans->withFiles($userId, $draft->sanitized($this->html));
+		if ($draft->replyTo !== null) {
+			$draft = $draft->withReplyTo($this->replySource->read($userId, $draft->replyTo)['inReplyTo']);
+		}
 		return $this->plans->plan($userId, $account, $drafts, $draft);
 	}
 }

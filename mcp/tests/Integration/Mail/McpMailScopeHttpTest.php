@@ -36,7 +36,7 @@ final class McpMailScopeHttpTest extends ExclusionTestCase {
 		if (getenv('MCP_IT_WITH_MAIL') !== '1') { self::markTestSkipped('Existing disposable Mail cells only'); }
 		$this->scopeBefore = Server::get(ResourceScopeMapper::class)->forUser(self::ALICE)['mail']['items'] ?? null;
 		$this->mailReady = true;
-		foreach (['read', 'messages', 'attachments', 'flags', 'move', 'draft', 'send', 'reply', 'save'] as $operation) {
+		foreach (['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft', 'send'] as $operation) {
 			$values = Server::get(IConfig::class)->getUserValueForUsers('mcp', 'grant_mail_' . $operation, [self::ALICE]);
 			$this->grantsBefore[$operation] = $values[self::ALICE] ?? null;
 			Server::get(GrantPolicy::class)->setGrant(self::ALICE, 'mail', $operation, true);
@@ -82,7 +82,7 @@ final class McpMailScopeHttpTest extends ExclusionTestCase {
 				$writes = [
 					'mail_create_draft' => ['account_id' => $account, 'to' => ['carol@example.com'], 'subject' => 'Scoped draft', 'body' => 'Draft'],
 					'mail_send_message' => ['account_id' => $account, 'to' => ['carol@example.com'], 'subject' => 'Scoped send', 'body' => 'Send'],
-					'mail_reply_message' => ['message_id' => $source['id'], 'body' => 'Reply'],
+					'mail_send_message' => ['reply_to' => $source['id'], 'body' => 'Reply'],
 					'mail_set_flags' => ['message_id' => $source['id'], 'seen' => true],
 					'mail_move_message' => ['message_id' => $source['id'], 'mailbox_id' => $target],
 					'mail_save_attachment' => ['message_id' => $attachment, 'attachment_id' => '2', 'path' => $path],
@@ -175,7 +175,7 @@ final class McpMailScopeHttpTest extends ExclusionTestCase {
 				$this->scope(['mailbox:' . $account . ':' . $source['mailboxId'], 'mailbox:' . $account . ':' . $fixture['messages']['Sent']['mailboxId']]);
 				$args = ['message_id' => $source['id'], 'body' => 'Reply from selected folders'];
 				$client = $this->mcp(self::ALICE, $kind);
-				$plan = $client->tool('mail_reply_message', $args);
+				$plan = $client->tool('mail_send_message', $args);
 				self::assertTrue($plan->ok(), $plan->describe());
 				self::assertStringNotContainsString($fixture['outside'], $plan->fingerprint());
 				$hidden = $client->tool('mail_read_message', ['message_id' => $fixture['messages'][$fixture['outside']]['id']]);
@@ -185,7 +185,7 @@ final class McpMailScopeHttpTest extends ExclusionTestCase {
 				self::assertStringNotContainsString($fixture['outside'], $thread->fingerprint());
 				$sent = $probe->state()['Sent']['exists'];
 				$sessions = count($this->sinkSessions());
-				$done = $client->tool('mail_reply_message', $args + ['confirm' => true, PlanState::ARGUMENT => $plan->structured()[PlanState::ARGUMENT]]);
+				$done = $client->tool('mail_send_message', $args + ['confirm' => true, PlanState::ARGUMENT => $plan->structured()[PlanState::ARGUMENT]]);
 				self::assertTrue($done->ok(), $done->describe());
 				self::assertSame(['sent', true, true], [$done->json()['outcome'], $done->json()['sent'], $done->json()['copiedToSent']]);
 				self::assertCount(1, $this->newSinkSessions($sessions, 2));

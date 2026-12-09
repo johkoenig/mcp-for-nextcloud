@@ -28,8 +28,8 @@ use OCP\App\IAppManager;
  * the account, its sender and Sent folder, the Reply-To read from the server and the reply itself.
  */
 final class MailReplyPlan {
-	/** MCP tool name of the plan. */
-	public const TOOL = 'mail_reply_message';
+	/** MCP tool name of the plan: a reply is sent through mail_send_message. */
+	public const TOOL = 'mail_send_message';
 
 	/**
 	 * @param PlanState $states the instance's plan states

@@ -61,7 +61,15 @@ class MailDraftStore {
 		$transmission = $this->services->transmission($userId);
 		try {
 			$data = $this->services->newMessageData($userId, $account, $draft->joined('to'), $draft->joined('cc'), $draft->joined('bcc'), $draft->subject, $draft->body, $draft->html);
+			if ($draft->inReplyTo !== null) {
+				if (!method_exists($data, 'setInReplyTo')) {
+					throw new ToolFailure(MailDraftMessages::replyUnsupported(), 0, new \RuntimeException('Native draft save carries no reply reference'));
+				}
+				$data->setInReplyTo($draft->inReplyTo);
+			}
 		} catch (MailUnavailableException $e) {
+			throw $e;
+		} catch (ToolFailure $e) {
 			throw $e;
 		} catch (\Throwable $e) {
 			// Building the message touches no server.

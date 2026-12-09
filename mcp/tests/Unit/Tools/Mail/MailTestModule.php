@@ -54,9 +54,9 @@ final class MailTestModule {
 			Tools\ReadAttachment::class => new Tools\ReadAttachment(new Reading\ReadAttachmentHandler($locator, new Integration\MailAttachmentReader($services), new Extraction\MailAttachmentText(new Extraction\MailAttachmentDocument($temp)))),
 			Tools\SetFlags::class => new Tools\SetFlags(new Editing\SetFlagsHandler($flags), new Editing\SetFlagsPreview($flags)),
 			Tools\MoveMessage::class => new Tools\MoveMessage(new Moving\MoveMessageHandler($moves), new Moving\MoveMessagePreview($moves)),
-			Tools\CreateDraft::class => new Tools\CreateDraft(new Creation\CreateDraftHandler($draftAccount, $draftPlan, new Integration\MailDraftStore($services), $links, $apps, $draftHtml, new Integration\MailAttachedDraftStore($services, $draftFiles, new Integration\MailDraftAttachmentReceipt($services))), new Creation\CreateDraftPreview($draftAccount, $draftPlan, $apps, $draftHtml)),
-			Tools\SendMessage::class => new Tools\SendMessage(new Sending\SendMessageHandler($sendAccount, $sendPlan, new Integration\MailSendOutbox($services), $services), new Sending\SendMessagePreview($sendAccount, $sendPlan)),
-			Tools\ReplyMessage::class => new Tools\ReplyMessage(new Replying\ReplyMessageHandler($replySource, $replyPlan, new Integration\MailSendOutbox($services), $services), new Replying\ReplyMessagePreview($replySource, $replyPlan)),
+			Tools\CreateDraft::class => new Tools\CreateDraft(new Creation\CreateDraftHandler($draftAccount, $draftPlan, new Integration\MailDraftStore($services), $links, $apps, $draftHtml, new Integration\MailAttachedDraftStore($services, $draftFiles, new Integration\MailDraftAttachmentReceipt($services)), $replySource), new Creation\CreateDraftPreview($draftAccount, $draftPlan, $apps, $draftHtml, $replySource)),
+			Tools\SendMessage::class => new Tools\SendMessage(new Sending\SendMessageHandler($sendAccount, $sendPlan, new Integration\MailSendOutbox($services), $services, $replySource, $replyPlan), new Sending\SendMessagePreview($sendAccount, $sendPlan, $replySource, $replyPlan)),
+			Tools\SendDraft::class => new Tools\SendDraft(new Sending\SendDraftHandler(new Sending\SendDraftPreview($services, $sendAccount, new Sending\SendDraftPlan($states)), new Sending\SendDraftPlan($states), new Integration\MailSendOutbox($services), $services), new Sending\SendDraftPreview($services, $sendAccount, new Sending\SendDraftPlan($states))),
 		];
 		return new MailModule(new class($tools) implements ContainerInterface {
 			public function __construct(private array $tools) {}

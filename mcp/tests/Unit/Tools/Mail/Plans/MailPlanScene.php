@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 namespace OCA\Mcp\Tests\Unit\Tools\Mail\Plans;
 
+use OCA\Mcp\Tests\Unit\Tools\Mail\{FakeOutboxDraft, FakeRecipient};
+
 use OCA\Mcp\Tests\Unit\InMemoryConfig;
 use OCA\Mcp\Tests\Unit\OAuth\Storage\InMemoryOAuthStore;
 use OCA\Mcp\Tests\Unit\Tools\Mail\FakeMailMessageApp;
@@ -30,7 +32,7 @@ final class MailPlanScene {
 		'mail_create_draft' => ['account_id' => 11, 'to' => ['bob@example.com'], 'subject' => 'Budget review', 'body' => "Hello Bob,\n\nthe numbers.\n"],
 		'mail_send_message' => ['account_id' => 11, 'to' => ['bob@example.com'], 'subject' => 'Budget review', 'body' => "Hello Bob,\n\nthe numbers.\n"],
 		'mail_save_attachment' => ['message_id' => 7, 'attachment_id' => '2', 'path' => '/saved.bin'],
-		'mail_reply_message' => ['message_id' => 7, 'reply_all' => true, 'body' => "Thanks,\n\nall clear.\n"],
+		'mail_send_draft' => ['draft_id' => 7],
 	];
 
 	/**
@@ -54,10 +56,12 @@ final class MailPlanScene {
 		foreach ([1 => 'INBOX', 2 => 'Archive', 3 => 'Trash', 4 => 'Junk', 5 => 'Drafts', 6 => 'Sent'] as $id => $name) {
 			$app->withFolder(11, ['id' => $id, 'name' => $name]);
 		}
+		$app->outboxDrafts[7] = new FakeOutboxDraft(7, 1, 11, $subject, "Hello Bob,\n\nthe numbers.\n",
+			[new FakeRecipient('to', 'bob@example.com')]);
 		$app->withMessage(1, ['id' => 7, 'subject' => $subject, 'structure' => \OCA\Mcp\Tests\Unit\Tools\Mail\FakeMimePart::multipart('multipart/mixed', [new \OCA\Mcp\Tests\Unit\Tools\Mail\FakeMimePart('text/plain'), new \OCA\Mcp\Tests\Unit\Tools\Mail\FakeMimePart('application/octet-stream', $subject, 'attachment')])]);
 		$policy = InMemoryConfig::policy((new InMemoryConfig())->mock($test), new InMemoryOAuthStore());
-		$policy->setGrant('alice', 'mail', 'messages', true);
-		$policy->setGrant('alice', 'mail', 'save', true);
+		$policy->setGrant('alice', 'mail', 'read', true);
+		$policy->setGrant('alice', 'mail', 'save_attachments', true);
 		return MailMessageToolsRegistryTest::module($test, $app, '5.12.5', $policy);
 	}
 

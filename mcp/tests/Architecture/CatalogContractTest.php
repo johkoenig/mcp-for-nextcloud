@@ -35,15 +35,16 @@ final class CatalogContractTest extends ArchitectureCase {
 		$position = array_search('mail_set_flags', $names, true);
 		self::assertNotFalse($position);
 		array_splice($names, $position, 0, ['mail_read_attachment']);
-		// The reply needs the mail.reply capability, which the legacy golden has none of either: last of the Mail catalog.
-		array_splice($names, array_search('mail_send_message', $names, true) + 1, 0, ['mail_save_attachment', 'mail_reply_message']);
+		// The attachment save needs the mail.attachments capability, which the legacy golden has none of either: between
+		// the send and the sendable draft of the Mail catalog.
+		array_splice($names, array_search('mail_send_draft', $names, true), 0, ['mail_save_attachment']);
 		// The mail card routine also needs the attachment capability, so the legacy golden has none either.
 		array_splice($names, array_search('routines_create_meeting', $names, true) + 1, 0, ['routines_create_mail_card']);
 		$attachment = array_values(array_filter($definitions, static fn (array $row): bool => $row['name'] === 'mail_read_attachment'));
 		self::assertCount(1, $attachment);
 		self::assertSame(['mail.attachments'], $attachment[0]['requires']);
-		self::assertSame('read', $attachment[0]['operation']);
-		self::assertSame(['attachments'], $attachment[0]['grantAnyOf']);
+		self::assertSame('read_attachments', $attachment[0]['operation']);
+		self::assertArrayNotHasKey('grantAnyOf', $attachment[0]);
 		self::assertSame(array_values(array_diff($names, ['mcp_status', 'mcp_guide', 'search', 'fetch'])), array_column($definitions, 'name'));
 	}
 	public function testARegistrationExistsExactlyWhenTheModuleBindsSomethingOrHasAProbe(): void {
