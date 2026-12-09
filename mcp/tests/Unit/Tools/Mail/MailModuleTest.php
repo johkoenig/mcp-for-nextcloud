@@ -50,7 +50,7 @@ final class MailModuleTest extends TestCase {
 				$this->assertTrue(WriteGate::isWrite($definition));
 				continue;
 			}
-			$this->assertSame($definition['name'] === 'mail_read_attachment' ? 'read_attachments' : 'read', $definition['operation']);
+			$this->assertSame('read', $definition['operation'], $definition['name']);
 			$this->assertFalse(WriteGate::isWrite($definition), $definition['name']);
 			$this->assertArrayNotHasKey('confirm', (array)$definition['inputSchema']['properties']);
 		}

@@ -70,7 +70,7 @@ final class MailFlagToolsTest extends TestCase {
 		$this->policy->setGrant('alice', 'mail', 'read', false);
 		$plan = $this->tools()->preview('mail_set_flags', ['message_id' => 7, 'seen' => true, 'flagged' => false], 'alice');
 		$this->assertSame([], $this->app->imapCommands());
-		$this->assertSame(['messageId' => 7, 'accountId' => 11, 'mailboxId' => 1, 'account' => 'alice@example.com', 'folder' => 'INBOX'], $plan['target']);
+		$this->assertSame(['messageId' => 7, 'accountId' => 11, 'mailboxId' => 1], $plan['target'], 'no account or folder path without mail.read');
 		$this->assertSame([['flag' => 'seen', 'from' => MailFlagMessages::state('seen', false), 'to' => MailFlagMessages::state('seen', true)]], $plan['changes']);
 		$this->assertSame([['flag' => 'flagged', 'state' => MailFlagMessages::state('flagged', false)]], $plan['unchanged']);
 		$this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $plan[PlanState::ARGUMENT]);

@@ -79,9 +79,9 @@ final class MailMessageToolsRegistryTest extends TestCase {
 		// MailSendToolsRegistryTest and, for the reply, Unit/Modules/Mail/MailReplyToolTest.
 		$definitions = array_values(array_filter($definitions, static fn (array $definition): bool => !in_array($definition['name'], ['mail_set_flags', 'mail_move_message', 'mail_create_draft', 'mail_send_message', 'mail_save_attachment', 'mail_send_draft'], true)));
 		foreach ($definitions as $definition) {
-			$this->assertSame($definition['name'] === 'mail_read_attachment' ? 'read_attachments' : 'read', $definition['operation']);
+			$this->assertSame('read', $definition['operation']);
 			$this->assertFalse(WriteGate::isWrite($definition), $definition['name']);
-			$this->assertNull($definition['grantAnyOf'] ?? null, $definition['name']);
+			$this->assertSame($definition['name'] === 'mail_read_attachment' ? ['read_attachments'] : null, $definition['grantAnyOf'] ?? null, $definition['name']);
 		}
 	}
 

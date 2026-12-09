@@ -41,7 +41,7 @@ final class MailMoveToolsRegistryTest extends TestCase {
 		$this->assertContains('move', GrantCatalog::CATALOG['mail']);
 		$this->assertFalse(GrantPolicy::defaultGranted('mail', 'move'));
 		$policy = InMemoryConfig::policy((new InMemoryConfig())->mock($this), new InMemoryOAuthStore());
-		foreach (['read', 'messages', 'attachments', 'flags'] as $operation) {
+		foreach (['read', 'read_attachments', 'save_attachments', 'flags'] as $operation) {
 			$policy->setGrant('alice', 'mail', $operation, true);
 		}
 		$this->assertFalse($policy->granted('alice', 'mail', 'move'));
@@ -55,7 +55,7 @@ final class MailMoveToolsRegistryTest extends TestCase {
 	 */
 	public function testTheMoveGrantOpensOnlyTheMoveTool(): void {
 		$this->assertNotContains(self::TOOL, $this->listed(['read' => true, 'read_attachments' => true, 'flags' => true]));
-		$this->assertSame(['mail_list_accounts', 'mail_list_mailboxes', self::TOOL], $this->listed(['move' => true]));
+		$this->assertSame([...['mail_list_accounts', 'mail_list_mailboxes', 'mail_list_messages', 'mail_search_messages', 'mail_read_message', 'mail_read_thread', self::TOOL], $this->listed(['move' => true]));
 	}
 
 	/**

@@ -33,6 +33,7 @@ final class MailFileAttachmentRefusalTest extends TestCase {
 		foreach (['read', 'read_attachments', 'save_attachments', 'flags', 'move', 'draft', 'send'] as $operation) {
 			$policy->setGrant('alice', 'mail', $operation, true);
 		}
+		$policy->setGrant('alice', 'files', 'read', false);
 		$app = (new FakeMailMessageApp())->withAccount(1, 'alice', 'Work', 'alice@example.com')
 			->withFolder(1, ['id' => 5, 'name' => 'Drafts'])->withFolder(1, ['id' => 6, 'name' => 'Sent'])
 			->withFolder(1, ['id' => 7, 'name' => 'INBOX'])->withMessage(7, ['id' => 50]);

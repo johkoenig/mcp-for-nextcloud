@@ -39,7 +39,7 @@ final class MailSyncDiscoveryTest extends TestCase {
 		foreach (['mail_read_message', 'mail_read_attachment', 'mail_save_attachment', 'mail_send_message'] as $name) {
 			self::assertStringContainsString('message_id must already exist in the Mail cache', $descriptions[$name]);
 		}
-		self::assertStringContainsString('envelope of a message a send answers', $descriptions['mail_send_message']);
+		self::assertStringContainsString('sent as a reply in', $descriptions['mail_send_message']);
 		self::assertStringContainsString('searched on the mail server', $descriptions['mail_search_messages']);
 		$guide = implode(' ', $module->guideNotes());
 		self::assertStringContainsString('Body searches contact IMAP but return only messages already in the Mail cache', $guide);

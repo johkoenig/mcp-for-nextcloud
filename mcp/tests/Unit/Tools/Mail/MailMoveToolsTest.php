@@ -81,9 +81,9 @@ final class MailMoveToolsTest extends TestCase {
 		$this->policy->setGrant('alice', 'mail', 'read', false);
 		$plan = $this->tools()->preview(self::TOOL, ['message_id' => 7, 'mailbox_id' => 2], 'alice');
 		$this->assertSame([], $this->app->imapCommands());
-		$this->assertSame(['messageId' => 7, 'accountId' => 11, 'account' => 'alice@example.com'], $plan['target']);
-		$this->assertSame(['mailboxId' => 1, 'path' => 'INBOX'], $plan['from']);
-		$this->assertSame(['mailboxId' => 2, 'path' => 'Archive', 'kind' => 'folder'], $plan['to']);
+		$this->assertSame(['messageId' => 7, 'accountId' => 11], $plan['target'], 'no account path without mail.read');
+		$this->assertSame(['mailboxId' => 1], $plan['from'], 'no folder path without mail.read');
+		$this->assertSame(['mailboxId' => 2, 'kind' => 'folder'], $plan['to'], 'no destination path without mail.read');
 		$this->assertTrue($plan['moves']);
 		$this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $plan[PlanState::ARGUMENT]);
 		$this->assertArrayNotHasKey('notes', $plan);
