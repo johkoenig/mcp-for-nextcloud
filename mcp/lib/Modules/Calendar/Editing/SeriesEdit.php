@@ -10,7 +10,6 @@ namespace OCA\Mcp\Modules\Calendar\Editing;
 use Closure;
 use DateTimeZone;
 use OCA\Mcp\Access\Grants\GrantPolicy;
-use OCA\Mcp\Access\Policy\PolicyUnavailable;
 use OCA\Mcp\Mcp\Tools\ArgumentGrants;
 use OCA\Mcp\Modules\Calendar\Composing\EventBuilder;
 use OCA\Mcp\Modules\Calendar\Composing\EventTiming;
@@ -18,7 +17,6 @@ use OCA\Mcp\Modules\Calendar\Composing\RecurrenceInput;
 use OCA\Mcp\Modules\Calendar\Composing\RecurrenceRule;
 use OCA\Mcp\Modules\Calendar\Composing\RecurrenceWriter;
 use OCA\Mcp\Modules\Calendar\Composing\SeriesSample;
-use OCA\Mcp\Modules\Calendar\Creation\RecurringSeries;
 use OCA\Mcp\Modules\Calendar\Failures\CalendarArgumentException;
 use OCA\Mcp\Modules\Calendar\Failures\CalendarException;
 use OCA\Mcp\Modules\Calendar\Locating\StoredEvent;
@@ -31,8 +29,7 @@ use Sabre\VObject\TimeZoneUtil;
 
 /**
  * A change of a whole recurring series in calendar_update_event: its dates, its repetition or its guests, or a single
- * event given a repetition. Without calendar.recurrence the published limits stay exactly as they were (dates and
- * guests of a series refused, text and reminders allowed). With it, only the organizer, or anybody when nobody is
+ * event given a repetition. With the calendar edit grant, only the organizer, or anybody when nobody is
  * invited, may change the series; the repetition is validated and written as a new one ({@see RecurrenceInput}), the
  * changed occurrences other clients stored are kept verbatim, and a change that would leave one of them, or an
  * excluded date, off the occurrences of the new series is refused before anything is written, never remapped.
@@ -66,8 +63,7 @@ final class SeriesEdit {
 	 * @param bool $guests whether the guest list changes
 	 * @param Closure(): bool $isOrganizer whether the acting user organizes the event
 	 * @return bool whether this update is a series change that {@see apply()} must complete
-	 * @throws CalendarException with the published refusal when calendar.recurrence is missing, or when the actor may not change the series
-	 * @throws PolicyUnavailable when the grant cannot be read now, which never reads as an allow
+	 * @throws CalendarException with the published refusal when calendar.edit is missing, or when the actor may not change the series
 	 */
 	public function admit(array $arguments, string $userId, StoredEvent $stored, bool $timing, bool $guests, Closure $isOrganizer): bool {
 		$recurrence = array_key_exists('recurrence', $arguments);
@@ -75,9 +71,9 @@ final class SeriesEdit {
 		if (!$recurrence && !($recurring && ($timing || $guests))) {
 			return false;
 		}
-		if (!$this->grants->granted($userId, CalendarSchema::MODULE, RecurringSeries::OPERATION)) {
+		if (!$this->grants->granted($userId, CalendarSchema::MODULE, 'edit')) {
 			throw match (true) {
-				$recurrence => CalendarException::blocked(ArgumentGrants::message('recurrence', CalendarSchema::MODULE . '.' . RecurringSeries::OPERATION)),
+				$recurrence => CalendarException::blocked(ArgumentGrants::message('recurrence', CalendarSchema::MODULE . '.edit')),
 				$timing => CalendarException::conflict(CalendarMessages::recurringTiming()),
 				default => CalendarException::blocked(CalendarMessages::recurringAttendees()),
 			};

@@ -27,7 +27,7 @@ use Sabre\VObject\Component\VEvent;
 use OCA\Mcp\Mcp\Tools\Schema\SchemaBuilder;
 
 /**
- * calendar_update_event: changes text and, for non-recurring events, timing of the master VEVENT; with calendar.recurrence
+ * calendar_update_event: changes text and, for non-recurring events, timing of the master VEVENT; with calendar edit
  * also the dates, repetition and guests of a whole series (see {@see SeriesEdit}).
  *
  * The write itself goes through the CalDAV pipeline (CalendarDav) with If-Match always set to the

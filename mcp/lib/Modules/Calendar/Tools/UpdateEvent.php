@@ -11,8 +11,6 @@ use OCA\Mcp\Mcp\Tools\ToolContext;
 use OCA\Mcp\Mcp\Tools\ToolDefinition;
 use OCA\Mcp\Mcp\Tools\WriteTool;
 use OCA\Mcp\Modules\Calendar\Editing\OccurrenceParticipation;
-use OCA\Mcp\Modules\Calendar\Editing\OccurrencePolicy;
-use OCA\Mcp\Modules\Calendar\Editing\SeriesSplitPolicy;
 use OCA\Mcp\Modules\Calendar\Editing\UpdateEventHandler;
 use OCA\Mcp\Modules\Calendar\Editing\UpdateEventPreview;
 use OCA\Mcp\Modules\Calendar\Failures\CalendarArgumentException;
@@ -68,9 +66,7 @@ final class UpdateEvent implements WriteTool {
 				'recurrence' => \OCA\Mcp\Modules\Calendar\Presentation\RecurrenceSchema::property(\OCA\Mcp\Modules\Calendar\Presentation\RecurrenceMessages::UPDATE_PROPERTY, true),
 			],
 			['calendar', 'uid'], true,
-			['recurrence' => \OCA\Mcp\Modules\Calendar\Creation\RecurringSeries::OPERATION,
-				'recurrenceId' => OccurrencePolicy::OPERATION, 'participationStatus' => OccurrencePolicy::OPERATION,
-				'splitFrom' => SeriesSplitPolicy::OPERATION],
+			['recurrenceId' => 'edit', 'participationStatus' => 'edit', 'splitFrom' => 'edit'],
 		);
 	}
 

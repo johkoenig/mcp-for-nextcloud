@@ -14,25 +14,20 @@ use OCA\Mcp\Modules\Calendar\Failures\CalendarException;
 use OCA\Mcp\Modules\Calendar\Locating\{LocatedOccurrence, StoredEvent};
 use OCA\Mcp\Modules\Calendar\Presentation\CalendarMessages;
 
-/** Additional occurrence authority; neither ownership of the calendar nor the existing edit grant implies it. */
+/** Editing one occurrence is an edit like any other; the edit grant is rechecked before locating the identity. */
 final class OccurrencePolicy {
-	/** Independent operation, denied by default when it is added to the reserved grant catalog. */
-	public const OPERATION = 'occurrence.edit';
-
 	/** @param GrantPolicy $grants Current fail-closed grant policy. @param AttendeeResolver $attendees Acting account's native address. */
 	public function __construct(private GrantPolicy $grants, private AttendeeResolver $attendees) {}
 
 	/**
 	 * @param string $userId Authenticated actor.
-	 * @return void Rechecks all three grants before parsing or locating the requested identity.
-	 * @throws CalendarException On any missing grant.
+	 * @return void Rechecks the edit grant before parsing or locating the requested identity.
+	 * @throws CalendarException On a missing grant.
 	 * @throws \OCA\Mcp\Access\Policy\PolicyUnavailable When policy is unreadable, never treated as permission.
 	 */
 	public function requireGrants(string $userId): void {
-		foreach (['edit', 'recurrence', self::OPERATION] as $operation) {
-			if (!$this->grants->granted($userId, 'calendar', $operation)) {
-				throw CalendarException::blocked(ArgumentGrants::message('recurrenceId', 'calendar.' . $operation));
-			}
+		if (!$this->grants->granted($userId, 'calendar', 'edit')) {
+			throw CalendarException::blocked(ArgumentGrants::message('recurrenceId', 'calendar.edit'));
 		}
 	}
 

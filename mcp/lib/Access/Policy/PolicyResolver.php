@@ -195,6 +195,8 @@ class PolicyResolver {
 					if ($row['grants'] === []) {
 						continue;
 					}
+					// Stored rows of removed operations grant the surviving operations they migrate to.
+					$row['grants'] = GrantCatalog::expandStoredGrants($row['grants']);
 					$key = IdentityKey::group($row['groupId']);
 					$life = $lifecycles[$key] ?? null;
 					$trusted = $this->classifier->trusted($row['groupId']);
@@ -258,11 +260,20 @@ class PolicyResolver {
 		}
 	}
 
-	/** @return list<string> every user policy key: eligibility, connection and each catalog grant */
+	/**
+	 * @return list<string> every user policy key: eligibility, connection, each catalog grant and each removed grant
+	 *     that migrates to a surviving one ({@see GrantCatalog::LEGACY_OPERATIONS}), so stored values of removed
+	 *     operations are read and folded into the surviving operations at resolution time
+	 */
 	private static function keys(): array {
 		$keys = [GrantPolicy::ELIGIBLE_KEY, GrantPolicy::CONNECTED_KEY];
 		foreach (GrantCatalog::CATALOG as $module => $operations) {
 			foreach ($operations as $operation) {
+				$keys[] = 'grant_' . $module . '_' . $operation;
+			}
+		}
+		foreach (GrantCatalog::LEGACY_OPERATIONS as $module => $removed) {
+			foreach (array_keys($removed) as $operation) {
 				$keys[] = 'grant_' . $module . '_' . $operation;
 			}
 		}

@@ -22,9 +22,10 @@ final class GrantCatalog {
 		'deck' => ['read', 'create', 'edit', 'move', 'delete', 'labels'],
 		'contacts' => ['read', 'create', 'edit', 'delete'],
 		'tasks' => ['read', 'create', 'edit', 'delete'],
-		// 'recurrence' (1.5.0) is one literal operation added to 'create' or 'edit' for recurring series; it starts denied in
-		// every installation, upgrade, group and level, and 'create' or 'edit' alone never makes a series.
-		'calendar' => ['read', 'create', 'edit', 'move', 'delete', 'transfer', 'availability', 'recurrence', 'subscriptions', 'occurrence.edit', 'occurrence.delete', 'series.split'],
+		// Recurring series, subscribed calendars and single occurrences are no separate operations: 'read' reaches
+		// subscribed calendars, 'create' and 'edit' cover recurring series, 'edit' covers occurrence edits and
+		// series splits, and 'delete' cancels one occurrence.
+		'calendar' => ['read', 'create', 'edit', 'move', 'delete', 'transfer', 'availability'],
 		// 'create' is what talk_create_group asks for: opening a conversation invites people, so it is denied by
 		// default like every other operation that is not a read.
 		// Account search; read only, so the model can find who to invite or message.
@@ -61,7 +62,61 @@ final class GrantCatalog {
 		'routines' => ['prepare', 'meeting', 'mailtask'],
 	];
 
+	/**
+	 * Operations removed from CATALOG whose stored grants migrate to the surviving operations they fold into, so a
+	 * policy saved before the removal keeps its effective access: 'subscriptions' folds into 'read', 'occurrence.edit'
+	 * and 'series.split' into 'edit', 'occurrence.delete' into 'delete', and 'recurrence' into 'create' and 'edit'.
+	 * A stored allow of a removed operation counts as an allow of every surviving operation listed for it, unless the
+	 * surviving operation has an individual value of its own; a stored deny folds into nothing.
+	 *
+	 * @var array<string, array<string, list<string>>>
+	 */
+	public const LEGACY_OPERATIONS = [
+		'calendar' => [
+			'subscriptions' => ['read'],
+			'occurrence.edit' => ['edit'],
+			'occurrence.delete' => ['delete'],
+			'series.split' => ['edit'],
+			'recurrence' => ['create', 'edit'],
+		],
+	];
+
 	/** Prevents instantiation of the immutable catalog. */
 	private function __construct() {
+	}
+
+	/**
+	 * The surviving catalog operations a stored grant of a removed operation migrates to.
+	 *
+	 * @param string $module catalog module
+	 * @param string $operation stored operation, removed from CATALOG
+	 * @return list<string> surviving operations, empty when the operation is not a removed one
+	 */
+	public static function migratedOperations(string $module, string $operation): array {
+		return self::LEGACY_OPERATIONS[$module][$operation] ?? [];
+	}
+
+	/**
+	 * Expands a stored grant map (module => list of stored operations, possibly including removed ones) with the
+	 * surviving operations their removed entries migrate to, so a read of stored group rows grants what the rows
+	 * used to grant. Duplicates collapse; the order of the stored list is preserved.
+	 *
+	 * @param array<string, list<string>> $grants stored operations by module
+	 * @return array<string, list<string>> the expanded map
+	 */
+	public static function expandStoredGrants(array $grants): array {
+		$out = [];
+		foreach ($grants as $module => $operations) {
+			$expanded = [];
+			foreach ($operations as $operation) {
+				foreach ([$operation, ...self::migratedOperations($module, $operation)] as $mapped) {
+					if (!in_array($mapped, $expanded, true)) {
+						$expanded[] = $mapped;
+					}
+				}
+			}
+			$out[$module] = $expanded;
+		}
+		return $out;
 	}
 }

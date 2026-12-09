@@ -8,7 +8,6 @@ declare(strict_types=1);
 namespace OCA\Mcp\Modules\Calendar\Creation;
 
 use OCA\Mcp\Access\Grants\GrantPolicy;
-use OCA\Mcp\Access\Policy\PolicyUnavailable;
 use OCA\Mcp\Mcp\Tools\ArgumentGrants;
 use OCA\Mcp\Modules\Calendar\Composing\EventTiming;
 use OCA\Mcp\Modules\Calendar\Composing\RecurrenceInput;
@@ -22,16 +21,12 @@ use Sabre\VObject\Component\VCalendar;
 
 /**
  * The repetition of a new event in calendar_create_event. Without `recurrence` nothing changes: the event stays a single
- * one, exactly as published. With it, the new grant calendar.recurrence (denied by default, in every upgrade, group
- * and level) is first admitted by the registry from the presence of the argument ({@see ArgumentGrants}); it is
- * checked again here, before any recurrence field is read, on the plan and on the confirmed call, so a grant revoked
- * in between refuses the write with the same text. The repetition is then validated, written on the master VEVENT and read back
- * through Sabre before the PUT.
+ * one, exactly as published. With it, the repetition is a plain part of the create: the `create` grant is rechecked here,
+ * before any recurrence field is read, on the plan and on the confirmed call, so a grant revoked in between refuses
+ * the write with the same text. The repetition is then validated, written on the master VEVENT and read back through
+ * Sabre before the PUT.
  */
 final class RecurringSeries {
-	/** Grant operation a recurring series needs, besides `create`. */
-	public const OPERATION = 'recurrence';
-
 	/**
 	 * @param GrantPolicy $grants the MCP policy
 	 * @param RecurrenceInput $input validation of the `recurrence` argument
@@ -52,16 +47,15 @@ final class RecurringSeries {
 	 * @param VCalendar $vcalendar the new event, DTSTART already written
 	 * @param EventTiming $timing timing of the first occurrence
 	 * @return RecurrenceRule|null the repetition written, or null when the event is a single one
-	 * @throws CalendarException when calendar.recurrence is not granted, or checking exceeds the expansion ceiling
+	 * @throws CalendarException when calendar.create is not granted, or checking exceeds the expansion ceiling
 	 * @throws CalendarArgumentException when the repetition is invalid or leaves no occurrence
-	 * @throws PolicyUnavailable when the grant cannot be resolved now, which never reads as an allow
 	 */
 	public function apply(array $arguments, string $userId, VCalendar $vcalendar, EventTiming $timing): ?RecurrenceRule {
 		if (!array_key_exists('recurrence', $arguments)) {
 			return null;
 		}
-		if (!$this->grants->granted($userId, CalendarSchema::MODULE, self::OPERATION)) {
-			throw CalendarException::blocked(ArgumentGrants::message('recurrence', CalendarSchema::MODULE . '.' . self::OPERATION));
+		if (!$this->grants->granted($userId, CalendarSchema::MODULE, 'create')) {
+			throw CalendarException::blocked(ArgumentGrants::message('recurrence', CalendarSchema::MODULE . '.create'));
 		}
 		$rule = $this->input->parse((array)$arguments['recurrence'], $timing);
 		$this->writer->apply($vcalendar->VEVENT, $rule, $timing);

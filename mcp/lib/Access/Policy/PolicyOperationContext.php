@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace OCA\Mcp\Access\Policy;
 
 use OCA\Mcp\Db\GroupLifeMapper;
+use OCA\Mcp\Access\Grants\GrantCatalog;
 use OCA\Mcp\Access\Grants\GrantPolicy;
 use OCA\Mcp\Access\Policy\Resolution\EffectiveResult;
 use OCA\Mcp\Access\Policy\Resolution\EligibilityResolution;
@@ -162,6 +163,20 @@ final class PolicyOperationContext {
 				'0' => new GrantResolution(false, 'individual_deny', [], $raw),
 				default => new GrantResolution(false, 'invalid', [], $raw),
 			};
+		}
+		// A stored allow of a removed operation migrates to the surviving operations it folds into
+		// ({@see GrantCatalog::LEGACY_OPERATIONS}); a stored deny folds into nothing. An individual value of the
+		// surviving operation itself always wins, because it was read first above.
+		if (!$inherited) {
+			foreach (GrantCatalog::LEGACY_OPERATIONS[$module] ?? [] as $removed => $surviving) {
+				if (!in_array($operation, $surviving, true)) {
+					continue;
+				}
+				$legacy = $this->raw['grant_' . $module . '_' . $removed] ?? ['present' => false];
+				if (($legacy['present'] ?? false) && ($legacy['value'] ?? null) === '1') {
+					return new GrantResolution(true, 'individual_allow', [], $legacy);
+				}
+			}
 		}
 		$sources = $unknown = [];
 		foreach ($this->candidates as $candidate) {

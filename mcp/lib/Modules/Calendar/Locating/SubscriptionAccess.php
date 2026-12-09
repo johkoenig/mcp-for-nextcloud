@@ -11,7 +11,7 @@ use OCA\Mcp\Access\Grants\GrantPolicy;
 use OCA\Mcp\Access\ResourceScope\ScopeReader;
 use OCA\Mcp\Platform\Dav\Calendar;
 
-/** Authorizes external subscriptions separately from ordinary calendar reads. */
+/** Subscribed calendars are read-only calendars: ordinary calendar read reaches them, within the same scope. */
 final class SubscriptionAccess {
 	/**
 	 * @param SubscriptionStore $store native subscriptions of the authenticated principal
@@ -26,7 +26,7 @@ final class SubscriptionAccess {
 	 */
 	public function visible(string $userId): array {
 		$this->scope->assertReadable($userId, 'calendar');
-		if (!$this->grants->granted($userId, 'calendar', 'subscriptions')) {
+		if (!$this->grants->granted($userId, 'calendar', 'read')) {
 			return [];
 		}
 		$out = [];
