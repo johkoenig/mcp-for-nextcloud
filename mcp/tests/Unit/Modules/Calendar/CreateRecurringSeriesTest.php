@@ -77,8 +77,6 @@ final class CreateRecurringSeriesTest extends CalendarTestCase {
 		}
 	}
 
-		}
-
 	/**
 	 * @return void a grant revoked between the plan and the confirmed call refuses the write
 	 */
