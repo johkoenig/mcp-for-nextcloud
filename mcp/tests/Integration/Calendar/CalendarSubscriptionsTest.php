@@ -33,7 +33,7 @@ final class CalendarSubscriptionsTest extends IntegrationTestCase {
 		parent::tearDown();
 	}
 
-	/** The real endpoint hides denied feeds, reads the cache with explicit grant, and refuses confirmed writes. */
+	/** The real endpoint reads the subscription cache with the ordinary calendar read grant and refuses confirmed writes. */
 	public function testNativeCacheReadsAndWriteRefusal(): void {
 		$uid = 'sub' . bin2hex(random_bytes(5));
 		$actor = Server::get(IUserManager::class)->createUser($uid, bin2hex(random_bytes(24)));
@@ -58,8 +58,7 @@ final class CalendarSubscriptionsTest extends IntegrationTestCase {
 		$client = new McpClient(LoginFactory::basic($uid));
 		$list = $client->tool('calendar_list_calendars');
 		self::assertTrue($list->ok(), $list->describe());
-		self::assertNotContains($path, array_column($list->json(), 'path'));
-		$policy->setGrant($uid, 'calendar', 'subscriptions', true);
+		self::assertContains($path, array_column($list->json(), 'path')); // calendar read reaches subscriptions by default
 		$policy->setGrant($uid, 'routines', 'prepare', true);
 		foreach ([$client, new McpClient(LoginFactory::bearer($uid))] as $reader) {
 			$list = $reader->tool('calendar_list_calendars');

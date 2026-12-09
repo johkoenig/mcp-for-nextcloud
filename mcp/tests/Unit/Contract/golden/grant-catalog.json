@@ -48,12 +48,7 @@
             "move",
             "delete",
             "transfer",
-            "availability",
-            "recurrence",
-            "subscriptions",
-            "occurrence.edit",
-            "occurrence.delete",
-            "series.split"
+            "availability"
         ],
         "people": [
             "read"

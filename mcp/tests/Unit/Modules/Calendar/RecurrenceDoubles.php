@@ -28,7 +28,7 @@ use OCP\AppFramework\Utility\ITimeFactory;
 /**
  * The real repetition of calendar_create_event and series change of calendar_update_event over a given policy, for the
  * tests that build the drafts by hand.
- * A policy mock left unconfigured answers false to every grant, which is the default of calendar.recurrence.
+ * A policy mock left unconfigured answers false to every grant, which is the default of every calendar write.
  */
 final class RecurrenceDoubles {
 	/** Static helper only; never instantiated. */

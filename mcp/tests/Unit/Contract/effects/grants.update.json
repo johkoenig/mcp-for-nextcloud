@@ -132,12 +132,7 @@
                             "move": false,
                             "delete": false,
                             "transfer": false,
-                            "availability": false,
-                            "recurrence": false,
-                            "subscriptions": false,
-                            "occurrence.edit": false,
-                            "occurrence.delete": false,
-                            "series.split": false
+                            "availability": false
                         },
                         "people": {
                             "read": true
@@ -384,26 +379,6 @@
                                     "groupIds": []
                                 },
                                 "availability": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "recurrence": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "subscriptions": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "occurrence.edit": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "occurrence.delete": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "series.split": {
                                     "source": "default",
                                     "groupIds": []
                                 }
@@ -848,12 +823,7 @@
                             "move": false,
                             "delete": false,
                             "transfer": false,
-                            "availability": false,
-                            "recurrence": false,
-                            "subscriptions": false,
-                            "occurrence.edit": false,
-                            "occurrence.delete": false,
-                            "series.split": false
+                            "availability": false
                         },
                         "people": {
                             "read": true
@@ -1100,26 +1070,6 @@
                                     "groupIds": []
                                 },
                                 "availability": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "recurrence": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "subscriptions": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "occurrence.edit": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "occurrence.delete": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "series.split": {
                                     "source": "default",
                                     "groupIds": []
                                 }
@@ -2267,12 +2217,7 @@
                                         "move": false,
                                         "delete": false,
                                         "transfer": false,
-                                        "availability": false,
-                                        "recurrence": false,
-                                        "subscriptions": false,
-                                        "occurrence.edit": false,
-                                        "occurrence.delete": false,
-                                        "series.split": false
+                                        "availability": false
                                     },
                                     "people": {
                                         "read": true
@@ -2519,26 +2464,6 @@
                                                 "groupIds": []
                                             },
                                             "availability": {
-                                                "source": "default",
-                                                "groupIds": []
-                                            },
-                                            "recurrence": {
-                                                "source": "default",
-                                                "groupIds": []
-                                            },
-                                            "subscriptions": {
-                                                "source": "default",
-                                                "groupIds": []
-                                            },
-                                            "occurrence.edit": {
-                                                "source": "default",
-                                                "groupIds": []
-                                            },
-                                            "occurrence.delete": {
-                                                "source": "default",
-                                                "groupIds": []
-                                            },
-                                            "series.split": {
                                                 "source": "default",
                                                 "groupIds": []
                                             }
@@ -3285,12 +3210,7 @@
                             "move": false,
                             "delete": false,
                             "transfer": false,
-                            "availability": false,
-                            "recurrence": false,
-                            "subscriptions": false,
-                            "occurrence.edit": false,
-                            "occurrence.delete": false,
-                            "series.split": false
+                            "availability": false
                         },
                         "people": {
                             "read": true
@@ -3537,26 +3457,6 @@
                                     "groupIds": []
                                 },
                                 "availability": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "recurrence": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "subscriptions": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "occurrence.edit": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "occurrence.delete": {
-                                    "source": "default",
-                                    "groupIds": []
-                                },
-                                "series.split": {
                                     "source": "default",
                                     "groupIds": []
                                 }

@@ -7,45 +7,52 @@ declare(strict_types=1);
 
 namespace OCA\Mcp\Tests\Unit\Modules\Calendar;
 
-use OCA\Mcp\Access\Grants\{GrantCatalog, GrantPolicy};
-use OCA\Mcp\Tests\Unit\{ArrayGroupBackend, InMemoryConfig};
+use OCA\Mcp\Access\Grants\GrantCatalog;
+use OCA\Mcp\Access\Grants\GrantPolicy;
+use OCA\Mcp\Tests\Unit\ArrayGroupBackend;
+use OCA\Mcp\Tests\Unit\InMemoryConfig;
 use OCA\Mcp\Tests\Unit\OAuth\Storage\InMemoryOAuthStore;
 use PHPUnit\Framework\TestCase;
 
-/** Upgrading existing Calendar Full grants never grants external feed access. */
+/** Subscriptions are read-only calendars: 'subscriptions' folds into 'read', which is allowed by default. */
 final class SubscriptionGrantUpgradeTest extends TestCase {
-	private const OLD_FULL = ['read', 'create', 'edit', 'move', 'delete', 'transfer', 'availability', 'recurrence'];
-
-	/** Installation and unconfigured users default to denial, without policy writes. */
-	public function testInstallationDeniesSubscriptions(): void {
-		self::assertContains('subscriptions', GrantCatalog::CATALOG['calendar']);
-		self::assertFalse(GrantPolicy::defaultGranted('calendar', 'subscriptions'));
+	/** @return void the removed operation is no longer cataloged, folds into read, and read starts allowed */
+	public function testSubscriptionsFoldIntoRead(): void {
+		self::assertSame(['read', 'create', 'edit', 'move', 'delete', 'transfer', 'availability'], GrantCatalog::CATALOG['calendar']);
+		self::assertFalse(GrantPolicy::inCatalog('calendar', 'subscriptions'));
+		self::assertSame(['read'], GrantCatalog::migratedOperations('calendar', 'subscriptions'));
+		self::assertTrue(GrantPolicy::defaultGranted('calendar', 'read'));
 		$data = new InMemoryConfig();
-		self::assertFalse(InMemoryConfig::policy($data->mock($this), new InMemoryOAuthStore())->granted('alice', 'calendar', 'subscriptions'));
+		self::assertTrue(InMemoryConfig::policy($data->mock($this), new InMemoryOAuthStore())->granted('alice', 'calendar', 'read'));
 		self::assertSame([], $data->user);
 	}
 
-	/** Persisted user and group Full cells stay unchanged when the new catalog is read after reopening policy. */
-	public function testOldUserAndGroupFullStayDeniedAfterUpgrade(): void {
+	/** @return void a stored allow of the removed subscriptions operation keeps read allowed for the user and the group members */
+	public function testStoredSubscriptionsGrantMigratesToRead(): void {
 		$data = new InMemoryConfig();
 		$data->groupBackends = [new ArrayGroupBackend(static fn (): array => ['team' => ['bob']])];
 		$config = $data->mock($this);
-		$old = InMemoryConfig::policy($config, new InMemoryOAuthStore());
-		foreach (self::OLD_FULL as $operation) {
-			$old->setGrant('alice', 'calendar', $operation, true);
-		}
-		InMemoryConfig::groupPolicy($config, 'team', ['calendar' => self::OLD_FULL]);
+		$config->setUserValue('alice', GrantPolicy::APP, 'grant_calendar_subscriptions', '1');
+		InMemoryConfig::groupPolicy($config, 'team', ['calendar' => ['subscriptions']]);
 		$db = InMemoryConfig::groupDatabase($config)->dbal;
 		$rows = $db->fetchAllAssociative('SELECT * FROM mcp_group_grants ORDER BY module, operation');
 		$saved = [$data->user, $data->app, $data->revision, $data->authEpoch];
-		$fresh = InMemoryConfig::policy($config, new InMemoryOAuthStore());
-		foreach (['alice', 'bob', 'new-user'] as $uid) {
-			self::assertFalse($fresh->granted($uid, 'calendar', 'subscriptions'));
+		$policy = InMemoryConfig::policy($config, new InMemoryOAuthStore());
+		foreach (['alice', 'bob'] as $uid) {
+			self::assertTrue($policy->granted($uid, 'calendar', 'read'), $uid);
+			self::assertFalse($policy->granted($uid, 'calendar', 'edit'), $uid);
 		}
 		self::assertSame($saved, [$data->user, $data->app, $data->revision, $data->authEpoch]);
 		self::assertSame($rows, $db->fetchAllAssociative('SELECT * FROM mcp_group_grants ORDER BY module, operation'));
-		$fresh->setGrant('alice', 'calendar', 'subscriptions', true);
-		self::assertTrue($fresh->granted('alice', 'calendar', 'subscriptions'));
-		self::assertFalse($fresh->granted('bob', 'calendar', 'subscriptions'));
+	}
+
+	/** @return void an individual deny of read wins over a stored allow of the removed subscriptions operation */
+	public function testIndividualDenyOfReadWinsOverTheMigration(): void {
+		$data = new InMemoryConfig();
+		$config = $data->mock($this);
+		$config->setUserValue('alice', GrantPolicy::APP, 'grant_calendar_subscriptions', '1');
+		$policy = InMemoryConfig::policy($config, new InMemoryOAuthStore());
+		$policy->setGrant('alice', 'calendar', 'read', false);
+		self::assertFalse($policy->granted('alice', 'calendar', 'read'));
 	}
 }

@@ -113,7 +113,7 @@ final class EventAvailabilityTest extends OccurrenceEditingCase {
 
 	/** @return void The update tool alters only the new segment when splitting the series. */
 	public function testAvailabilityAppliesOnlyToNewSegment(): void {
-		$this->recurrenceGrants = ['edit', 'create', 'recurrence', 'series.split'];
+		$this->recurrenceGrants = ['edit', 'create'];
 		$this->store->addObject(1, 'split.ics', SeriesSplitCalendars::weekly());
 		$args = ['calendar' => self::PERSONAL, 'uid' => 'split', 'splitFrom' => SeriesSplitCalendars::CUT, 'availability' => 'free'];
 		$preview = $this->registry->call('calendar_update_event', $args, 'alice');

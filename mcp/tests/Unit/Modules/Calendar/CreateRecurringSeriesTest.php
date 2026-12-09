@@ -19,7 +19,7 @@ use Sabre\VObject\Component\VEvent;
 use Sabre\VObject\Reader;
 
 /**
- * calendar_create_event with `recurrence`: refused without calendar.recurrence (on the plan and again on the confirmed
+ * calendar_create_event with `recurrence`: refused without calendar.create (on the plan and again on the confirmed
  * call), a single event unchanged without it, and with it one PUT of a series that keeps attendees, reminders and the
  * zone, whose plan lists only the first occurrences and whose receipt is read back from the stored object.
  */
@@ -42,15 +42,16 @@ final class CreateRecurringSeriesTest extends CalendarTestCase {
 	}
 
 	/**
-	 * @return void without calendar.recurrence the plan and the confirmed call are refused and nothing is written
+	 * @return void without calendar.create the plan and the confirmed call are refused and nothing is written
 	 */
 	public function testRecurrenceWithoutTheGrantIsRefused(): void {
-		self::assertToolError($this->call('calendar_create_event', self::WEEKLY), ArgumentGrants::message('recurrence', 'calendar.recurrence'));
+		$this->recurrenceGrants = [];
+		self::assertToolError($this->call('calendar_create_event', self::WEEKLY), ArgumentGrants::message('recurrence', 'calendar.create'));
 		try {
 			$this->module->preview('calendar_create_event', self::WEEKLY, 'alice');
-			self::fail('The plan of a series was produced without calendar.recurrence');
+			self::fail('The plan of a series was produced without calendar.create');
 		} catch (CalendarException $refusal) {
-			self::assertSame(ArgumentGrants::message('recurrence', 'calendar.recurrence'), $refusal->getMessage());
+			self::assertSame(ArgumentGrants::message('recurrence', 'calendar.create'), $refusal->getMessage());
 		}
 		$this->assertNoWrites();
 	}
@@ -63,36 +64,40 @@ final class CreateRecurringSeriesTest extends CalendarTestCase {
 
 	/**
 	 * @param array<string, mixed> $phase extra argument of the phase
-	 * @return void through the public path, an invalid recurrence without the grant reads the refusal of the grant, never a
-	 *              validation error, and an unreadable grant is unavailable, never an allow
+	 * @return void through the public path, an invalid recurrence reads the validation error, never a write
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider('registryPhases')]
-	public function testRegistryAdmitsRecurrenceBeforeValidatingIt(array $phase): void {
+	public function testRegistryValidatesTheRecurrenceArgument(array $phase): void {
 		$invalid = ['recurrence' => ['count' => 0]] + self::WEEKLY + $phase;
-		$result = $this->registry->call('calendar_create_event', $invalid, 'alice');
-		self::assertTrue($result['isError'] ?? false);
-		self::assertSame(ArgumentGrants::message('recurrence', 'calendar.recurrence'), $result['content'][0]['text']);
-		$this->recurrenceUnreadable = true;
 		try {
 			$this->registry->call('calendar_create_event', $invalid, 'alice');
-			self::fail('An unreadable grant admitted the recurrence');
+			self::fail('An invalid recurrence passed validation');
+		} catch (\InvalidArgumentException) {
+			$this->assertNoWrites();
+		}
+	}
+
+	/**
+	 * @return void an unreadable write grant is unavailable on the plan, never an allow
+	 */
+	public function testUnreadableGrantIsUnavailableNotAllowed(): void {
+		$this->recurrenceUnreadable = true;
+		try {
+			$this->module->preview('calendar_create_event', self::WEEKLY, 'alice');
+			self::fail('An unreadable grant admitted the series');
 		} catch (\OCA\Mcp\Access\Policy\PolicyUnavailable) {
 			$this->assertNoWrites();
 		}
-		$this->recurrenceUnreadable = false;
-		$this->recurrenceGrants = ['recurrence'];
-		$this->expectException(\InvalidArgumentException::class);
-		$this->registry->call('calendar_create_event', $invalid, 'alice');
 	}
 
 	/**
 	 * @return void a grant revoked between the plan and the confirmed call refuses the write
 	 */
 	public function testGrantRevokedAfterThePlanRefusesTheWrite(): void {
-		$this->recurrenceGrants = ['recurrence'];
+		$this->recurrenceGrants = ['create', 'edit', 'delete'];
 		self::assertSame('FREQ=WEEKLY;COUNT=6;BYDAY=MO,WE', $this->module->preview('calendar_create_event', self::WEEKLY, 'alice')['recurrence']['rule']);
 		$this->recurrenceGrants = [];
-		self::assertToolError($this->call('calendar_create_event', self::WEEKLY), ArgumentGrants::message('recurrence', 'calendar.recurrence'));
+		self::assertToolError($this->call('calendar_create_event', self::WEEKLY), ArgumentGrants::message('recurrence', 'calendar.create'));
 		$this->assertNoWrites();
 	}
 
@@ -101,7 +106,7 @@ final class CreateRecurringSeriesTest extends CalendarTestCase {
 	 *              reminder, and the receipt is read back from what the server stored
 	 */
 	public function testWeeklySeriesKeepsGuestsRemindersAndZone(): void {
-		$this->recurrenceGrants = ['recurrence'];
+		$this->recurrenceGrants = ['create', 'edit', 'delete'];
 		$item = self::json($this->call('calendar_create_event', self::WEEKLY));
 		self::assertCount(1, $this->dav->calls);
 		self::assertSame('put', $this->dav->calls[0][0]);
@@ -128,7 +133,7 @@ final class CreateRecurringSeriesTest extends CalendarTestCase {
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider('receiptPaths')]
 	public function testReceiptReportsTheStoredRepetition(bool $alarms): void {
-		$this->recurrenceGrants = ['recurrence'];
+		$this->recurrenceGrants = ['create', 'edit', 'delete'];
 		$this->dav->rewrite = static fn (string $ics): string => str_replace(
 			['RRULE:FREQ=WEEKLY;COUNT=6;BYDAY=MO,WE', 'EXDATE;TZID=America/Sao_Paulo:20260323T090000'],
 			['RRULE:FREQ=WEEKLY;COUNT=4;BYDAY=MO', "EXDATE;TZID=America/Sao_Paulo:20260330T090000\r\nRDATE;TZID=America/Sao_Paulo:20260410T090000"],
@@ -145,7 +150,7 @@ final class CreateRecurringSeriesTest extends CalendarTestCase {
 	 *              that only samples are listed, and renders those lines
 	 */
 	public function testPlanListsOnlyTheFirstOccurrences(): void {
-		$this->recurrenceGrants = ['recurrence'];
+		$this->recurrenceGrants = ['create', 'edit', 'delete'];
 		$arguments = ['recurrence' => ['frequency' => 'DAILY']] + self::WEEKLY;
 		$plan = $this->module->preview('calendar_create_event', $arguments, 'alice');
 		self::assertSame('2026-03-16T12:00:00+00:00', $plan['recurrence']['first'][0]);
@@ -167,7 +172,7 @@ final class CreateRecurringSeriesTest extends CalendarTestCase {
 	 * @return void extra dates are one RDATE in the event zone, with no RRULE
 	 */
 	public function testExtraDatesAreOneRdateInTheEventZone(): void {
-		$this->recurrenceGrants = ['recurrence'];
+		$this->recurrenceGrants = ['create', 'edit', 'delete'];
 		$this->call('calendar_create_event', ['recurrence' => ['dates' => ['2026-03-20T09:00:00-03:00', '2026-03-27T09:00:00-03:00']]] + self::WEEKLY);
 		$event = $this->written();
 		self::assertFalse(isset($event->RRULE));
@@ -180,7 +185,7 @@ final class CreateRecurringSeriesTest extends CalendarTestCase {
 	 * @return void an all-day series ends on a DATE and its excluded day is a DATE too
 	 */
 	public function testAllDaySeriesUsesDates(): void {
-		$this->recurrenceGrants = ['recurrence'];
+		$this->recurrenceGrants = ['create', 'edit', 'delete'];
 		$this->call('calendar_create_event', ['calendar' => self::PERSONAL, 'summary' => 'Plantão', 'start' => '2026-03-16', 'end' => '2026-03-17', 'allDay' => true,
 			'recurrence' => ['frequency' => 'WEEKLY', 'until' => '2026-04-06', 'exceptDates' => ['2026-03-23']]]);
 		$event = $this->written();
@@ -193,7 +198,7 @@ final class CreateRecurringSeriesTest extends CalendarTestCase {
 	 * @return void a timed series without timeZone is written in UTC and the plan warns that its local time moves
 	 */
 	public function testUtcSeriesWarnsAboutDaylightSaving(): void {
-		$this->recurrenceGrants = ['recurrence'];
+		$this->recurrenceGrants = ['create', 'edit', 'delete'];
 		$plan = $this->module->preview('calendar_create_event', array_diff_key(self::WEEKLY, ['timeZone' => true]), 'alice');
 		self::assertTrue($plan['recurrence']['storedInUtc']);
 		self::assertContains(RecurrenceMessages::utcSeries(), array_column($plan['warnings'], 'message'));
@@ -204,7 +209,7 @@ final class CreateRecurringSeriesTest extends CalendarTestCase {
 	 *              before any write (DTSTART always counts as the first occurrence, so an unreachable rule alone is not empty)
 	 */
 	public function testSeriesThatSabreCannotConfirmIsRefused(): void {
-		$this->recurrenceGrants = ['recurrence'];
+		$this->recurrenceGrants = ['create', 'edit', 'delete'];
 		foreach ([
 			['frequency' => 'WEEKLY', 'byDay' => ['MO'], 'count' => 3, 'exceptDates' => ['2026-03-17T09:00:00-03:00']],
 			['frequency' => 'DAILY', 'count' => 1, 'exceptDates' => ['2026-03-16T09:00:00-03:00']],

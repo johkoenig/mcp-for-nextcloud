@@ -87,9 +87,9 @@ abstract class CalendarTestCase extends TestCase {
 	protected array $accountTimezones = [];
 	/** @var list<string> e-mail addresses the availability API gives no verdict for */
 	protected array $unknownEmails = [];
-	/** @var list<string> Calendar grant operations the policy answers true for in the create draft; none by default. */
-	protected array $recurrenceGrants = [];
-	/** Whether reading calendar.recurrence fails, as an unreadable policy does. */
+	/** @var list<string> Calendar write operations the policy answers true for in the drafts; all three by default. */
+	protected array $recurrenceGrants = ['create', 'edit', 'delete'];
+	/** Whether reading a calendar write grant fails, as an unreadable policy does. */
 	protected bool $recurrenceUnreadable = false;
 	/** Whether the availability API throws. */
 	protected bool $availabilityFails = false;
@@ -199,9 +199,9 @@ abstract class CalendarTestCase extends TestCase {
 			CalendarAvailabilityFixture::suggestion($this->createMock(\OCA\Mcp\Access\Grants\GrantPolicy::class), $this->users(), $this->createMock(\Psr\Container\ContainerInterface::class), $calendarManager, array_keys($this->emails)),
 		);
 		$policy = $this->createMock(\OCA\Mcp\Access\Grants\GrantPolicy::class);
-		// calendar.recurrence follows the same list as the create draft; every other grant is allowed, as before.
-		$policy->method('granted')->willReturnCallback(fn (string $uid, string $module, string $operation): bool => $operation !== 'recurrence'
-			|| ($this->recurrenceUnreadable ? throw new \OCA\Mcp\Access\Policy\PolicyUnavailable('unreadable') : in_array('recurrence', $this->recurrenceGrants, true)));
+		// calendar.create, calendar.edit and calendar.delete follow the same list; every other grant is allowed, as before.
+		$policy->method('granted')->willReturnCallback(fn (string $uid, string $module, string $operation): bool => !in_array($operation, ['create', 'edit', 'delete'], true)
+			|| ($this->recurrenceUnreadable ? throw new \OCA\Mcp\Access\Policy\PolicyUnavailable('unreadable') : in_array($operation, $this->recurrenceGrants, true)));
 		// The registry admits a tool through grantedAny (its operation, or its grantAnyOf alternatives).
 		$policy->method('grantedAny')->willReturn(true);
 		$apps = $this->createMock(\OCP\App\IAppManager::class);

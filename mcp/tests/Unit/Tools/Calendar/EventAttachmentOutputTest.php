@@ -65,7 +65,7 @@ final class EventAttachmentOutputTest extends CalendarTestCase {
 	#[DataProvider('tools')]
 	public function testNoToolExposesAttachInThePlanOrTheResult(string $tool, array $arguments): void {
 		if ($tool === 'calendar_cancel_occurrence') {
-			$this->recurrenceGrants = ['delete', 'recurrence', 'occurrence.delete'];
+			$this->recurrenceGrants = ['delete'];
 			$series = Reader::read($this->store->objects[1]['event.ics']['data']);
 			$series->VEVENT->RRULE = 'FREQ=WEEKLY;COUNT=3';
 			$this->store->addObject(1, 'event.ics', $series->serialize());

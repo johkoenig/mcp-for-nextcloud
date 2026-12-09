@@ -28,7 +28,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /** The split plan over the existing ACL, store, fake DAV and approval: two series, two forecasts, zero effects. */
 final class SeriesSplitDraftTest extends CalendarTestCase {
 	/** Grants of the split; each refusal test removes one. */
-	private array $splitGrants = ['edit', 'create', 'recurrence', 'series.split'];
+	private array $splitGrants = ['edit', 'create'];
 	/** Whether the grant policy is unreadable. */
 	private bool $policyUnreadable = false;
 	/** @var list<array{string, ?string}> Forecast requests: proposed and stored bytes. */
@@ -195,7 +195,7 @@ final class SeriesSplitDraftTest extends CalendarTestCase {
 
 	/** @return iterable<string, array{string}> Every cumulative grant of the split. */
 	public static function grants(): iterable {
-		foreach (['edit', 'create', 'recurrence', 'series.split'] as $operation) { yield $operation => [$operation]; }
+		foreach (['edit', 'create'] as $operation) { yield $operation => [$operation]; }
 	}
 
 	/** @param string $operation Revoked grant. @return void Refused before reading the series, with no projection. */

@@ -21,14 +21,14 @@ final class SeriesSplitPublicationTest extends TestCase {
 		$definition = UpdateEvent::definition();
 		self::assertSame('calendar_update_event', $definition->name);
 		self::assertSame('edit', $definition->operation);
-		self::assertSame('series.split', $definition->argumentGrants['splitFrom']);
-		self::assertSame('occurrence.edit', $definition->argumentGrants['recurrenceId']);
+		self::assertSame('edit', $definition->argumentGrants['splitFrom']);
+		self::assertSame('edit', $definition->argumentGrants['recurrenceId']);
 		self::assertNotContains('splitFrom', $definition->inputSchema['required']);
 		$selector = ((array)$definition->inputSchema['properties'])['splitFrom'];
 		self::assertSame('string', $selector['type']);
 		self::assertSame(1, $selector['minLength']);
 		self::assertSame(64, $selector['maxLength']);
-		foreach (['original start', 'recurrenceId', 'participationStatus', 'calendar.edit', 'calendar.create', 'calendar.recurrence', 'calendar.series.split'] as $text) {
+		foreach (['original start', 'recurrenceId', 'participationStatus', 'calendar.edit', 'calendar.create'] as $text) {
 			self::assertStringContainsString($text, $selector['description']);
 		}
 		foreach (['two native writes', 'not atomic', 'never retried', 'not reserved', 'organizer'] as $text) {

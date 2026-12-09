@@ -19,7 +19,7 @@ final class OccurrenceAdmissionTest extends OccurrenceEditingCase {
 		self::assertSame('calendar_update_event', $definition['name']);
 		self::assertArrayHasKey('recurrenceId', $properties);
 		self::assertSame('string', $properties['recurrenceId']['type']);
-		self::assertSame('occurrence.edit', $definition['argumentGrants']['recurrenceId']);
+		self::assertSame('edit', $definition['argumentGrants']['recurrenceId']);
 	}
 	/** @return void The two optional inputs use one naming convention, preserve published names and expose exactly the approved own-answer enum. */
 	public function testSelectedInputsHaveIndependentGrantsAndKeepThePublishedSchema(): void {
@@ -29,21 +29,21 @@ final class OccurrenceAdmissionTest extends OccurrenceEditingCase {
 		foreach (['recurrenceId', 'participationStatus'] as $argument) {
 			self::assertArrayHasKey($argument, $properties);
 			self::assertSame('string', $properties[$argument]['type']);
-			self::assertSame('occurrence.edit', $definition['argumentGrants'][$argument]);
+			self::assertSame('edit', $definition['argumentGrants'][$argument]);
 			self::assertNotContains($argument, $schema['required']);
 		}
 		self::assertSame(['NEEDS-ACTION', 'ACCEPTED', 'TENTATIVE', 'DECLINED'], $properties['participationStatus']['enum']);
 		foreach (['allDay', 'timeZone', 'send_invitations', 'confirm_shared', 'recurrence'] as $published) {
 			self::assertArrayHasKey($published, $properties);
 		}
-		self::assertSame('recurrence', $definition['argumentGrants']['recurrence']);
+		self::assertArrayNotHasKey('recurrence', $definition['argumentGrants']);
 		self::assertStringContainsString('Original start', $properties['recurrenceId']['description']);
 		self::assertStringContainsString('only your own', $properties['participationStatus']['description']);
 		self::assertStringContainsString('Ordinary occurrence edits require organizer authority', $definition['description']);
 	}
 	/** @return iterable<string, array{string}> Each of the three operations is independently required. */
 	public static function missingGrants(): iterable {
-		foreach (['edit', 'recurrence', 'occurrence.edit'] as $operation) { yield $operation => [$operation]; }
+		foreach (['edit'] as $operation) { yield $operation => [$operation]; }
 	}
 
 	/** @param string $operation Revoked permission. @return void Both phases refuse before any proposed component can be written. */
@@ -55,12 +55,12 @@ final class OccurrenceAdmissionTest extends OccurrenceEditingCase {
 		}
 	}
 
-	/** @return void Revoking occurrence.edit after the plan refuses the effect and does not fall back to changing the master. */
+	/** @return void Revoking calendar.edit after the plan refuses the effect and does not fall back to changing the master. */
 	public function testPermissionIsRecheckedAfterPreview(): void {
 		$args = $this->arguments(['summary' => 'Do not apply']);
 		$this->approval->preview('calendar_update_event', $this->writeHandlers['calendar_update_event'], $args, 'alice');
-		$this->recurrenceGrants = ['edit', 'recurrence'];
-		$this->refuses($args, 'calendar.occurrence.edit', false);
+		$this->recurrenceGrants = ['create', 'delete'];
+		$this->refuses($args, 'calendar.edit', false);
 	}
 
 	/** @return void The existing master text edit remains available with no recurrence or occurrence permission. */
