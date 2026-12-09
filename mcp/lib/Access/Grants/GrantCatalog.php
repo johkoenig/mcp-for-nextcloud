@@ -88,6 +88,17 @@ final class GrantCatalog {
 		return self::LEGACY_OPERATIONS[$module][$operation] ?? [];
 	}
 
+	/** @return int how many legacy grant keys the renames map onto, read alongside the catalog keys */
+	public static function legacyKeyCount(): int {
+		$count = 0;
+		foreach (self::LEGACY_OPERATIONS as $operations) {
+			foreach ($operations as $legacy) {
+				$count += count($legacy);
+			}
+		}
+		return $count;
+	}
+
 	/** Prevents instantiation of the immutable catalog. */
 	private function __construct() {
 	}

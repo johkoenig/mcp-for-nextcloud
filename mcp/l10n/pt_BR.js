@@ -2604,6 +2604,7 @@ OC.L10N.register(
     "Send" : "Enviar",
     "read attachments" : "ler anexos",
     "save attachments to Files" : "salvar anexos no Arquivos",
+    "save attachments" : "salvar anexos",
     "read_attachments" : "read_attachments",
     "save_attachments" : "save_attachments",
     "List mail accounts, folders and messages, without marking them read" : "Listar contas, pastas e mensagens de e-mail sem marcá-las como lidas",

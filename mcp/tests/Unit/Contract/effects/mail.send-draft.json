@@ -1,0 +1,378 @@
+{
+    "tool": "mail_send_draft",
+    "grant": "mail.send",
+    "steps": [
+        {
+            "step": "preview",
+            "arguments": {
+                "draft_id": 7
+            },
+            "response": {
+                "status": 200,
+                "body": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "**Send a saved mail draft**\n\n**This message may go to recipients outside your organization, and sending cannot be undone.**\n\nSend from account `1`\n- To: bob@example.com\n- Cc: carol@example.com\n- Bcc: auditoria@example.com\n- Subject: **Proposta revisada**\n*“Sent” means the SMTP server of the account accepted the message; it does not mean it was delivered.*\n*Each confirmation sends the message again; confirming this plan twice sends it twice.*\n\nNothing was changed. Confirm to execute.\n\n*Show this plan to the user, ask whether they want it done, and only then repeat the same call with confirm: true.*\n\n*To confirm, repeat the call with plan_state `<plan_state#1>`.*"
+                            }
+                        ],
+                        "structuredContent": {
+                            "requiresConfirmation": true,
+                            "tool": "mail_send_draft",
+                            "title": "Send a saved mail draft",
+                            "action": "mail_send_draft",
+                            "target": {
+                                "accountId": 1,
+                                "sentMailboxId": 6,
+                                "draftId": 7
+                            },
+                            "mail": {
+                                "to": [
+                                    "bob@example.com"
+                                ],
+                                "cc": [
+                                    "carol@example.com"
+                                ],
+                                "bcc": [
+                                    "auditoria@example.com"
+                                ],
+                                "subject": "Proposta revisada"
+                            },
+                            "message": "Nothing was changed. Show this plan to the user, ask whether they want it done, and only then repeat the same call with confirm: true.",
+                            "notes": [
+                                "This message may go to recipients outside your organization, and sending cannot be undone.",
+                                "“Sent” means the SMTP server of the account accepted the message; it does not mean it was delivered.",
+                                "Each confirmation sends the message again; confirming this plan twice sends it twice."
+                            ],
+                            "plan_state": "<plan_state#1>"
+                        }
+                    }
+                }
+            },
+            "state": {
+                "calls": [],
+                "draftStatus": null
+            }
+        },
+        {
+            "step": "confirm-not-boolean",
+            "arguments": {
+                "draft_id": 7,
+                "confirm": "true"
+            },
+            "response": {
+                "status": 200,
+                "body": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "error": {
+                        "code": -32602,
+                        "message": "confirm: expected boolean",
+                        "data": {
+                            "field": "confirm",
+                            "rule": "expected boolean"
+                        }
+                    }
+                }
+            },
+            "state": {
+                "calls": [],
+                "draftStatus": null
+            }
+        },
+        {
+            "step": "confirm-false",
+            "arguments": {
+                "draft_id": 7,
+                "confirm": false
+            },
+            "response": {
+                "status": 200,
+                "body": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "**Send a saved mail draft**\n\n**This message may go to recipients outside your organization, and sending cannot be undone.**\n\nSend from account `1`\n- To: bob@example.com\n- Cc: carol@example.com\n- Bcc: auditoria@example.com\n- Subject: **Proposta revisada**\n*“Sent” means the SMTP server of the account accepted the message; it does not mean it was delivered.*\n*Each confirmation sends the message again; confirming this plan twice sends it twice.*\n\nNothing was changed. Confirm to execute.\n\n*Show this plan to the user, ask whether they want it done, and only then repeat the same call with confirm: true.*\n\n*To confirm, repeat the call with plan_state `<plan_state#1>`.*"
+                            }
+                        ],
+                        "structuredContent": {
+                            "requiresConfirmation": true,
+                            "tool": "mail_send_draft",
+                            "title": "Send a saved mail draft",
+                            "action": "mail_send_draft",
+                            "target": {
+                                "accountId": 1,
+                                "sentMailboxId": 6,
+                                "draftId": 7
+                            },
+                            "mail": {
+                                "to": [
+                                    "bob@example.com"
+                                ],
+                                "cc": [
+                                    "carol@example.com"
+                                ],
+                                "bcc": [
+                                    "auditoria@example.com"
+                                ],
+                                "subject": "Proposta revisada"
+                            },
+                            "message": "Nothing was changed. Show this plan to the user, ask whether they want it done, and only then repeat the same call with confirm: true.",
+                            "notes": [
+                                "This message may go to recipients outside your organization, and sending cannot be undone.",
+                                "“Sent” means the SMTP server of the account accepted the message; it does not mean it was delivered.",
+                                "Each confirmation sends the message again; confirming this plan twice sends it twice."
+                            ],
+                            "plan_state": "<plan_state#1>"
+                        }
+                    }
+                }
+            },
+            "state": {
+                "calls": [],
+                "draftStatus": null
+            }
+        },
+        {
+            "step": "plan-changed",
+            "arguments": {
+                "draft_id": 7,
+                "confirm": true,
+                "plan_state": "<plan_state#1>"
+            },
+            "response": {
+                "status": 200,
+                "body": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "**Send a saved mail draft**\n\n**This message may go to recipients outside your organization, and sending cannot be undone.**\n\nSend from account `1`\n- To: bob@example.com\n- Cc: carol@example.com\n- Bcc: auditoria@example.com\n- Subject: **Proposta revisada**\n*“Sent” means the SMTP server of the account accepted the message; it does not mean it was delivered.*\n*Each confirmation sends the message again; confirming this plan twice sends it twice.*\n\n### Warnings\n\n- The account, its address, its Sent folder or the message is not what the user approved; nothing was sent. Show this new plan and ask again.\n\nNothing was changed. Confirm to execute.\n\n*Show this plan to the user, ask whether they want it done, and only then repeat the same call with confirm: true.*\n\n*To confirm, repeat the call with plan_state `<plan_state#2>`.*"
+                            }
+                        ],
+                        "structuredContent": {
+                            "requiresConfirmation": true,
+                            "tool": "mail_send_draft",
+                            "title": "Send a saved mail draft",
+                            "action": "mail_send_draft",
+                            "target": {
+                                "accountId": 1,
+                                "sentMailboxId": 9,
+                                "draftId": 7
+                            },
+                            "mail": {
+                                "to": [
+                                    "bob@example.com"
+                                ],
+                                "cc": [
+                                    "carol@example.com"
+                                ],
+                                "bcc": [
+                                    "auditoria@example.com"
+                                ],
+                                "subject": "Proposta revisada"
+                            },
+                            "message": "Nothing was changed. Show this plan to the user, ask whether they want it done, and only then repeat the same call with confirm: true.",
+                            "notes": [
+                                "This message may go to recipients outside your organization, and sending cannot be undone.",
+                                "“Sent” means the SMTP server of the account accepted the message; it does not mean it was delivered.",
+                                "Each confirmation sends the message again; confirming this plan twice sends it twice."
+                            ],
+                            "plan_state": "<plan_state#2>",
+                            "warnings": [
+                                {
+                                    "message": "The account, its address, its Sent folder or the message is not what the user approved; nothing was sent. Show this new plan and ask again."
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "state": {
+                "calls": [],
+                "draftStatus": null
+            }
+        },
+        {
+            "step": "preview-before-confirm",
+            "arguments": {
+                "draft_id": 7
+            },
+            "response": {
+                "status": 200,
+                "body": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "**Send a saved mail draft**\n\n**This message may go to recipients outside your organization, and sending cannot be undone.**\n\nSend from account `1`\n- To: bob@example.com\n- Cc: carol@example.com\n- Bcc: auditoria@example.com\n- Subject: **Proposta revisada**\n*“Sent” means the SMTP server of the account accepted the message; it does not mean it was delivered.*\n*Each confirmation sends the message again; confirming this plan twice sends it twice.*\n\nNothing was changed. Confirm to execute.\n\n*Show this plan to the user, ask whether they want it done, and only then repeat the same call with confirm: true.*\n\n*To confirm, repeat the call with plan_state `<plan_state#2>`.*"
+                            }
+                        ],
+                        "structuredContent": {
+                            "requiresConfirmation": true,
+                            "tool": "mail_send_draft",
+                            "title": "Send a saved mail draft",
+                            "action": "mail_send_draft",
+                            "target": {
+                                "accountId": 1,
+                                "sentMailboxId": 9,
+                                "draftId": 7
+                            },
+                            "mail": {
+                                "to": [
+                                    "bob@example.com"
+                                ],
+                                "cc": [
+                                    "carol@example.com"
+                                ],
+                                "bcc": [
+                                    "auditoria@example.com"
+                                ],
+                                "subject": "Proposta revisada"
+                            },
+                            "message": "Nothing was changed. Show this plan to the user, ask whether they want it done, and only then repeat the same call with confirm: true.",
+                            "notes": [
+                                "This message may go to recipients outside your organization, and sending cannot be undone.",
+                                "“Sent” means the SMTP server of the account accepted the message; it does not mean it was delivered.",
+                                "Each confirmation sends the message again; confirming this plan twice sends it twice."
+                            ],
+                            "plan_state": "<plan_state#2>"
+                        }
+                    }
+                }
+            },
+            "state": {
+                "calls": [],
+                "draftStatus": null
+            }
+        },
+        {
+            "step": "confirmed",
+            "arguments": {
+                "draft_id": 7,
+                "confirm": true,
+                "plan_state": "<plan_state#2>"
+            },
+            "response": {
+                "status": 200,
+                "body": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "{\n    \"accountId\": 1,\n    \"draftId\": 7,\n    \"outcome\": \"sent\",\n    \"sent\": true,\n    \"copiedToSent\": true,\n    \"message\": \"The SMTP server of the account accepted the message and the Mail app saved a copy in Sent. This does not mean it was delivered.\",\n    \"messageIdHeader\": \"<sent-draft-7@example.com>\"\n}"
+                            }
+                        ]
+                    }
+                }
+            },
+            "state": {
+                "calls": [
+                    "outbox:handleDraft"
+                ],
+                "draftStatus": 12
+            }
+        },
+        {
+            "step": "no-grant",
+            "arguments": {
+                "draft_id": 7,
+                "confirm": true,
+                "plan_state": "<plan_state#2>"
+            },
+            "response": {
+                "status": 200,
+                "body": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "error": {
+                        "code": -32602,
+                        "message": "Unknown tool",
+                        "data": {
+                            "field": "name",
+                            "rule": "unknown tool; use one listed by tools/list"
+                        }
+                    }
+                }
+            },
+            "state": {
+                "calls": [
+                    "outbox:handleDraft"
+                ],
+                "draftStatus": 12
+            }
+        },
+        {
+            "step": "guest",
+            "arguments": {
+                "draft_id": 7
+            },
+            "response": {
+                "status": 200,
+                "body": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "error": {
+                        "code": -32602,
+                        "message": "Unknown tool",
+                        "data": {
+                            "field": "name",
+                            "rule": "unknown tool; use one listed by tools/list"
+                        }
+                    }
+                }
+            },
+            "state": {
+                "calls": [
+                    "outbox:handleDraft"
+                ],
+                "draftStatus": 12
+            }
+        },
+        {
+            "step": "guest-confirmed",
+            "arguments": {
+                "draft_id": 7,
+                "confirm": true,
+                "plan_state": "<plan_state#2>"
+            },
+            "response": {
+                "status": 200,
+                "body": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "error": {
+                        "code": -32602,
+                        "message": "Unknown tool",
+                        "data": {
+                            "field": "name",
+                            "rule": "unknown tool; use one listed by tools/list"
+                        }
+                    }
+                }
+            },
+            "state": {
+                "calls": [
+                    "outbox:handleDraft"
+                ],
+                "draftStatus": 12
+            }
+        },
+        {
+            "step": "hidden",
+            "skipped": "Mail drafts live in the Mail app, not in Files: no system tag or excluded folder can hide a saved draft from MCP"
+        }
+    ]
+}

@@ -2604,6 +2604,7 @@ OC.L10N.register(
     "Send" : "Senden",
     "read attachments" : "Anhänge lesen",
     "save attachments to Files" : "Anhänge in Dateien speichern",
+    "save attachments" : "Anhänge speichern",
     "read_attachments" : "read_attachments",
     "save_attachments" : "save_attachments",
     "List mail accounts, folders and messages, without marking them read" : "Mail-Konten, Ordner und Nachrichten auflisten, ohne sie als gelesen zu markieren",

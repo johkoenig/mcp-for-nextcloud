@@ -13,6 +13,8 @@ use OCA\Mcp\Tests\Unit\Contract\Oracle\EffectsGate;
 use OCA\Mcp\Tests\Unit\Contract\Oracle\FlowRunner;
 use OCA\Mcp\Tests\Unit\Tools\Mail\FakeMailLinks;
 use OCA\Mcp\Tests\Unit\Tools\Mail\FakeMailMessageApp;
+use OCA\Mcp\Tests\Unit\Tools\Mail\FakeOutboxDraft;
+use OCA\Mcp\Tests\Unit\Tools\Mail\FakeRecipient;
 use OCA\Mcp\Modules\Mail\Creation\MailDraftTools;
 use OCA\Mcp\Modules\Mail\Editing\MailFlagTools;
 use OCA\Mcp\Modules\Mail\Reading\MailAttachmentTools;
@@ -51,6 +53,8 @@ final class MailWritesEffectsContractTest extends TestCase {
 	private const ARCHIVE = 8;
 	/** Version of Mail installed until a refusal asks for an older one. */
 	private const VERSION = '5.12.5';
+	/** The saved draft of the send-draft flow. */
+	private const DRAFT = 7;
 	/** The message of the send and draft flows: one recipient of each kind. */
 	private const MAIL = ['account_id' => self::ACCOUNT, 'to' => ['bob@example.com'], 'cc' => ['carol@example.com'],
 		'bcc' => ['auditoria@example.com'], 'subject' => 'Proposta revisada', 'body' => "Olá Bob,\nsegue a proposta revisada."];
@@ -77,6 +81,8 @@ final class MailWritesEffectsContractTest extends TestCase {
 			->withMessage(self::INBOX, ['id' => 52, 'subject' => 'Reunião']);
 		$this->app->accountSettings[self::ACCOUNT] = ['sent' => self::SENT, 'drafts' => self::DRAFTS];
 		$this->app->deleteEvent = \OCA\Mail\Events\MessageDeletedEvent::class;
+		$this->app->outboxDrafts[self::DRAFT] = new FakeOutboxDraft(self::DRAFT, 1, self::ACCOUNT, 'Proposta revisada', "Olá Bob,\nsegue a proposta revisada.",
+			[new FakeRecipient('to', 'bob@example.com'), new FakeRecipient('cc', 'carol@example.com'), new FakeRecipient('bcc', 'auditoria@example.com')]);
 		$this->gate = new EffectsGate($this);
 		$this->gate->data()->user[EffectsGate::USER]['core']['timezone'] = 'UTC';
 		$this->gate->serve(fn (): array => [$this->module()], fn () => \OCA\Mcp\Tests\Unit\Tools\Mail\MailTestModule::capabilities($this->mailApps()));
@@ -155,6 +161,22 @@ final class MailWritesEffectsContractTest extends TestCase {
 		$this->assertSame([], $this->app->copied);
 		$this->assertFalse($this->app->messages[50]['onServer']);
 		$this->assertContains('imap:move:Archive 2026', $this->app->imapCommands());
+	}
+
+	/** @return void mail_send_draft of the saved draft: plan, strict confirm, PlanChanged, the Outbox draft send, every refusal */
+	public function testSendingASavedDraft(): void {
+		$flow = (new CriticalFlow('send-draft', 'mail_send_draft', 'mail', 'send', ['draft_id' => self::DRAFT],
+			fn (): array => ['calls' => $this->writes(), 'draftStatus' => $this->app->outboxDrafts[self::DRAFT]->status]))
+			// The user chose another Sent folder in Mail after the plan: the copy would not land where the plan said.
+			->changing(function (): void {
+				$this->app->accountSettings[self::ACCOUNT]['sent'] = 9;
+			})
+			->withoutVisibility('Mail drafts live in the Mail app, not in Files: no system tag or excluded folder can hide a saved draft from MCP');
+		(new FlowRunner($this, $this->gate, 'mail'))->run($flow);
+
+		// The saved draft went through the Mail app's own draft send, exactly once.
+		$this->assertSame(['outbox:handleDraft'], $this->writes());
+		$this->assertSame(12, $this->app->outboxDrafts[self::DRAFT]->status);
 	}
 
 	/** @return void the refusals each write owns, asked with confirm: true, write nothing */

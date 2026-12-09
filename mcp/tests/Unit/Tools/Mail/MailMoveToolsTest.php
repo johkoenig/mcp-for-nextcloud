@@ -78,6 +78,7 @@ final class MailMoveToolsTest extends TestCase {
 	 * @return void
 	 */
 	public function testThePlanReadsTheCacheAndShowsOnlyWhatAliceMayRead(): void {
+		$this->policy->setGrant('alice', 'mail', 'read', false);
 		$plan = $this->tools()->preview(self::TOOL, ['message_id' => 7, 'mailbox_id' => 2], 'alice');
 		$this->assertSame([], $this->app->imapCommands());
 		$this->assertSame(['messageId' => 7, 'accountId' => 11, 'account' => 'alice@example.com'], $plan['target']);
@@ -93,7 +94,6 @@ final class MailMoveToolsTest extends TestCase {
 		$this->assertSame('Budget review', $plan['target']['subject']);
 		$this->assertSame(MailMessages::UNTRUSTED_NOTICE, $plan['notice']);
 
-		$this->policy->setGrant('alice', 'mail', 'read', false);
 		$this->policy->setGrant('alice', 'mail', 'read', false);
 		$plan = $this->tools()->preview(self::TOOL, ['message_id' => 7, 'mailbox_id' => 2], 'alice');
 		$this->assertSame(['messageId' => 7, 'accountId' => 11], $plan['target']);

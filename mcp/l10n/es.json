@@ -2602,6 +2602,7 @@
     "Send" : "Enviar",
     "read attachments" : "leer adjuntos",
     "save attachments to Files" : "guardar adjuntos en Archivos",
+    "save attachments" : "guardar adjuntos",
     "read_attachments" : "read_attachments",
     "save_attachments" : "save_attachments",
     "List mail accounts, folders and messages, without marking them read" : "Listar cuentas, carpetas y mensajes de Mail sin marcarlos como leídos",
@@ -2615,5 +2616,5 @@
     "A reply takes its recipients from the message answered; leave To empty when reply_to is set." : "Una respuesta toma sus destinatarios del mensaje al que responde; deja To vacío cuando reply_to está definido.",
     "You have no saved mail draft with this id. Save one first with mail_create_draft or in the Mail app." : "No tienes ningún borrador guardado con este id. Guarda uno primero con mail_create_draft o en la app Mail.",
     "Reading the text of an attachment needs the separate Read attachments permission, which an administrator grants; the Read permission alone does not open attachments. It needs Mail 5.10.11 or later, and only text comes back." : "Leer el texto de un adjunto necesita el permiso separado de lectura de adjuntos, que un administrador concede; el permiso de lectura solo no abre adjuntos. Necesita Mail 5.10.11 o posterior, y solo se devuelve texto."
-},
-"pluralForm": "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"}
+},"pluralForm" : "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
+}

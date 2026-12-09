@@ -22,7 +22,7 @@ final class MailAttachFilesGrantTest extends TestCase {
 		$config = $data->mock($this);
 		$policy = InMemoryConfig::policy($config, new InMemoryOAuthStore());
 		self::assertFalse($policy->granted('alice', 'mail', 'draft'));
-		$legacy = ['read', 'messages', 'attachments', 'flags', 'move', 'draft', 'send', 'save', 'reply', 'attach_files'];
+		$legacy = ['read', 'messages', 'attachments', 'flags', 'move', 'send', 'save', 'reply', 'attach_files'];
 		$data->user['alice']['mcp']['grant_mail_attach_files'] = '1';
 		InMemoryConfig::groupPolicy($config, 'team', ['mail' => $legacy]);
 		$before = [$data->user, $data->app, $data->revision, $data->authEpoch];

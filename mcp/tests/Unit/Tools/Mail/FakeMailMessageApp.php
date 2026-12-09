@@ -339,8 +339,17 @@ final class FakeMailMessageApp extends FakeMailApp {
 			},
 			'handleDraft' => function (object $account, int $draftId): void {
 				$this->journal[] = 'outbox:handleDraft';
-				if (isset($this->outboxDrafts[$draftId])) {
-					$this->outboxDrafts[$draftId]->status = $this->sendOutcome === 'send' ? 1 : 0;
+				if (!isset($this->outboxDrafts[$draftId])) {
+					return;
+				}
+				$outcome = $this->sendOutcome;
+				if (is_array($outcome)) {
+					$this->outboxDrafts[$draftId]->status = $outcome['status'];
+					if ($outcome['built']) {
+						$this->outboxDrafts[$draftId]->raw = "Message-ID: <sent-draft-$draftId@example.com>\r\nSubject: draft";
+					}
+				} else {
+					$this->outboxDrafts[$draftId]->status = $outcome === 'send' ? 1 : 0;
 				}
 			},
 			'saveMessage' => function (object $account, FakeLocalMessage $message, array $to, array $cc, array $bcc, array $attachments): FakeLocalMessage {

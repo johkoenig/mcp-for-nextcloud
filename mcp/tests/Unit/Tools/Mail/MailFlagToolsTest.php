@@ -67,6 +67,7 @@ final class MailFlagToolsTest extends TestCase {
 	 * @return void
 	 */
 	public function testThePlanReadsTheCacheAndShowsOnlyWhatAliceMayRead(): void {
+		$this->policy->setGrant('alice', 'mail', 'read', false);
 		$plan = $this->tools()->preview('mail_set_flags', ['message_id' => 7, 'seen' => true, 'flagged' => false], 'alice');
 		$this->assertSame([], $this->app->imapCommands());
 		$this->assertSame(['messageId' => 7, 'accountId' => 11, 'mailboxId' => 1, 'account' => 'alice@example.com', 'folder' => 'INBOX'], $plan['target']);
@@ -80,7 +81,6 @@ final class MailFlagToolsTest extends TestCase {
 		$this->assertSame('Budget review', $plan['target']['subject']);
 		$this->assertSame(MailMessages::UNTRUSTED_NOTICE, $plan['notice']);
 
-		$this->policy->setGrant('alice', 'mail', 'read', false);
 		$this->policy->setGrant('alice', 'mail', 'read', false);
 		$this->assertSame(['messageId' => 7, 'accountId' => 11, 'mailboxId' => 1], $this->tools()->preview('mail_set_flags', ['message_id' => 7, 'seen' => true], 'alice')['target']);
 	}
