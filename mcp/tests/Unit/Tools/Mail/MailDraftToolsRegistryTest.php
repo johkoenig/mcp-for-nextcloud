@@ -52,7 +52,7 @@ final class MailDraftToolsRegistryTest extends TestCase {
 	 */
 	public function testTheDraftGrantOpensOnlyTheDraftTool(): void {
 		$this->assertNotContains(self::TOOL, $this->listed(['read' => true, 'read_attachments' => true, 'flags' => true, 'move' => true]));
-		$this->assertSame([...['mail_list_accounts', 'mail_list_mailboxes', 'mail_list_messages', 'mail_search_messages', 'mail_read_message', 'mail_read_thread', self::TOOL], $this->listed(['draft' => true]));
+		$this->assertSame([...['mail_list_accounts', 'mail_list_mailboxes', 'mail_list_messages', 'mail_search_messages', 'mail_read_message', 'mail_read_thread'], self::TOOL], $this->listed(['draft' => true]));
 	}
 
 	/**

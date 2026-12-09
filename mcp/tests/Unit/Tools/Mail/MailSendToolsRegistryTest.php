@@ -52,7 +52,7 @@ final class MailSendToolsRegistryTest extends TestCase {
 	 */
 	public function testTheSendGrantOpensOnlyTheSendTool(): void {
 		$this->assertNotContains(self::TOOL, $this->listed(['read' => true, 'read_attachments' => true, 'flags' => true, 'move' => true, 'draft' => true]));
-		$this->assertSame([...['mail_list_accounts', 'mail_list_mailboxes', 'mail_list_messages', 'mail_search_messages', 'mail_read_message', 'mail_read_thread', self::TOOL, 'mail_send_draft'], $this->listed(['send' => true]));
+		$this->assertSame([...['mail_list_accounts', 'mail_list_mailboxes', 'mail_list_messages', 'mail_search_messages', 'mail_read_message', 'mail_read_thread'], self::TOOL, 'mail_send_draft'], $this->listed(['send' => true]));
 	}
 
 	/**
