@@ -44,6 +44,7 @@ use OCP\Share\IManager as IShareManager;
 use OCP\SystemTag\ISystemTag;
 use OCP\SystemTag\ISystemTagManager;
 use OCP\SystemTag\ISystemTagObjectMapper;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -326,170 +327,229 @@ final class VisibilityContractTest extends TestCase {
 		$this->assertSame($discoveredKeys, $matrixKeys, 'Audit matrix and discovered file tools must have 100% parity.');
 	}
 
+	/** Secret name fragments that must never appear in any tool output. */
+	private const SECRET_TOKENS = ['secret_direct', 'secret_ancestral', 'SecretFolder'];
+
 	/**
-	 * Requirement 1: Each tool scenario must hide nodes with DIRECT tag AND ANCESTRAL tag.
-	 * In both cases it must return notFound and NEVER leak the secret name in error/result.
+	 * Builds the hidden-node fixture: a directly tagged file, a tagged folder with an ancestral file,
+	 * tagged images, tagged notes, a visible file and the hidden shares, plus the files/notes registry.
+	 *
+	 * @return array{registry: ToolRegistry, filesModule: FilesModule, ids: array<string,int>} ids keyed by fixture name
 	 */
-	public function testEveryFileTouchingToolHidesTaggedNodeDirectlyAndViaAncestralFolder(): void {
-		// Setup direct tagged file and ancestor folder with tagged ancestral file
-		$directFileId = $this->tree->addFile('/alice/files/secret_direct.txt', 'secret direct content');
-		$this->tagAssignments[(string)$directFileId] = [self::HIDDEN_TAG];
-
-		$ancestorFolderId = $this->tree->addFolder('/alice/files/SecretFolder');
-		$this->tagAssignments[(string)$ancestorFolderId] = [self::HIDDEN_TAG];
-		$ancestralFileId = $this->tree->addFile('/alice/files/SecretFolder/secret_ancestral.txt', 'ancestral content');
-
-		// Images
-		$directImgId = $this->tree->addFile('/alice/files/secret_direct.jpg', 'img direct', 'image/jpeg');
-		$this->tagAssignments[(string)$directImgId] = [self::HIDDEN_TAG];
-		$ancestralImgId = $this->tree->addFile('/alice/files/SecretFolder/secret_ancestral.jpg', 'img ancestral', 'image/jpeg');
-
-		// Notes
+	private function hiddenFixture(): array {
+		$ids = [];
+		$ids['directFileId'] = $this->tree->addFile('/alice/files/secret_direct.txt', 'secret direct content');
+		$this->tagAssignments[(string)$ids['directFileId']] = [self::HIDDEN_TAG];
+		$ids['ancestorFolderId'] = $this->tree->addFolder('/alice/files/SecretFolder');
+		$this->tagAssignments[(string)$ids['ancestorFolderId']] = [self::HIDDEN_TAG];
+		$ids['ancestralFileId'] = $this->tree->addFile('/alice/files/SecretFolder/secret_ancestral.txt', 'ancestral content');
+		$ids['directImgId'] = $this->tree->addFile('/alice/files/secret_direct.jpg', 'img direct', 'image/jpeg');
+		$this->tagAssignments[(string)$ids['directImgId']] = [self::HIDDEN_TAG];
+		$ids['ancestralImgId'] = $this->tree->addFile('/alice/files/SecretFolder/secret_ancestral.jpg', 'img ancestral', 'image/jpeg');
 		$this->tree->addFolder('/alice/files/Notes');
-		$directNoteId = $this->tree->addFile('/alice/files/Notes/secret_direct.md', 'note direct');
-		$this->tagAssignments[(string)$directNoteId] = [self::HIDDEN_TAG];
+		$ids['directNoteId'] = $this->tree->addFile('/alice/files/Notes/secret_direct.md', 'note direct');
+		$this->tagAssignments[(string)$ids['directNoteId']] = [self::HIDDEN_TAG];
 		$secretNoteCatId = $this->tree->addFolder('/alice/files/Notes/SecretFolder');
 		$this->tagAssignments[(string)$secretNoteCatId] = [self::HIDDEN_TAG];
-		$ancestralNoteId = $this->tree->addFile('/alice/files/Notes/SecretFolder/secret_ancestral.md', 'note ancestral');
-
+		$ids['ancestralNoteId'] = $this->tree->addFile('/alice/files/Notes/SecretFolder/secret_ancestral.md', 'note ancestral');
+		$this->tree->addFile('/alice/files/visible.txt', 'visible');
+		$shareMarkers = ['/secret_direct.txt' => 'directFileId', '/SecretFolder/secret_ancestral.txt' => 'ancestralFileId'];
+		foreach ($shareMarkers as $path => $key) {
+			$nodeId = $ids[$key];
+			$this->sharesById['ocinternal:s' . $nodeId] = $this->ownShareOf($path, $nodeId, 's' . $nodeId);
+		}
 		/** @var FilesModule $filesModule */
 		$filesModule = $this->build(FilesModule::class);
 		/** @var NotesModule $notesModule */
 		$notesModule = $this->build(NotesModule::class);
-		$registry = $this->registry([$filesModule, $notesModule]);
+		return ['registry' => $this->registry([$filesModule, $notesModule]), 'filesModule' => $filesModule, 'ids' => $ids];
+	}
 
-		$secretTokens = ['secret_direct', 'secret_ancestral', 'SecretFolder'];
+	/** Asserts that no secret name fragment leaks into a tool output. */
+	private function assertNoLeak(string $text): void {
+		foreach (self::SECRET_TOKENS as $token) {
+			$this->assertStringNotContainsString($token, $text, "Output leaked hidden token '{$token}': {$text}");
+		}
+	}
 
-		// Helper to assert no leaked secret names
-		$assertNoLeak = function (string $text) use ($secretTokens): void {
-			foreach ($secretTokens as $token) {
-				$this->assertStringNotContainsString(
-					$token,
-					$text,
-					"Output leaked hidden token '{$token}': {$text}"
-				);
-			}
+	/**
+	 * Every direct refusal of a hidden node as its own data set: tool, arguments and refusal mode.
+	 * Note ids and share ids are @-placeholders resolved against the fixture in the test.
+	 *
+	 * @return iterable<string, array{string, array<string,mixed>, string}>
+	 */
+	public static function hiddenNodeRefusals(): iterable {
+		$cases = [];
+		$add = static function (string $label, string $tool, array $args, string $mode = 'contains') use (&$cases): void {
+			$cases[$label] = [$tool, $args, $mode];
 		};
+		$hiddenPaths = ['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'];
+		$targets = [...$hiddenPaths, '/SecretFolder'];
+		$confirm = [[], ['confirm' => true]];
+		$plan = [[], ['confirm' => true, 'plan_state' => str_repeat('a', 64)]];
+		$planShared = [[], ['confirm' => true, 'plan_state' => str_repeat('a', 64), 'confirm_shared' => true]];
+		foreach ($hiddenPaths as $p) {
+			$add("files_read $p", 'files_read', ['path' => $p]);
+			$add("files_versions_list $p", 'files_versions_list', ['path' => $p]);
+			$add("files_version_read $p", 'files_version_read', ['path' => $p, 'version' => '1']);
+			$add("files_image_view $p", 'files_image_view', ['path' => str_replace('.txt', '.jpg', $p)]);
+			$add("files_list_shares $p", 'files_list_shares', ['path' => $p], 'same');
+			foreach ($confirm as $c) {
+				$tag = ($c === [] ? 'plan' : 'confirmed');
+				$add("files_edit $p $tag", 'files_edit', ['path' => $p, 'content' => 'new', 'confirm_shared' => true] + $c);
+				$add("files_replace $p $tag", 'files_replace', ['path' => $p, 'old' => 'foo', 'new' => 'bar', 'confirm_shared' => true] + $c);
+				$add("files_checkout $p $tag", 'files_checkout', ['path' => $p, 'confirm_shared' => true] + $c);
+				$add("files_version_restore $p $tag", 'files_version_restore', ['path' => $p, 'version' => '1', 'confirm_shared' => true] + $c);
+				$add("files_copy from $p $tag", 'files_copy', ['from' => $p, 'to' => '/dest.txt', 'confirm_shared' => true] + $c, 'same');
+				$add("files_move from $p $tag", 'files_move', ['from' => $p, 'to' => '/dest_move.txt', 'confirm_shared' => true] + $c, 'same');
+			}
+			$add("files_share $p", 'files_share', ['path' => $p, 'with' => 'user:alice-colleague'], 'same');
+			$add("files_share $p confirmed", 'files_share', ['path' => $p, 'with' => 'user:alice-colleague', 'confirm' => true], 'same');
+		}
+		foreach ($targets as $p) {
+			$add("files_list_tags $p", 'files_list_tags', ['path' => $p]);
+			$add("files_read_comments $p", 'files_read_comments', ['path' => $p]);
+			foreach ($planShared as $c) {
+				$add("files_set_tag $p " . ($c === [] ? 'plan' : 'confirmed'), 'files_set_tag', ['path' => $p, 'tag' => 'Contract', 'assigned' => true] + $c);
+			}
+			foreach ($plan as $c) {
+				$add("files_set_favorite $p " . ($c === [] ? 'plan' : 'confirmed'), 'files_set_favorite', ['path' => $p, 'favorite' => true] + $c);
+				$add("files_add_comment $p " . ($c === [] ? 'plan' : 'confirmed'), 'files_add_comment', ['path' => $p, 'text' => 'Leak?', 'confirm_shared' => true] + $c);
+			}
+		}
+		foreach ($confirm as $c) {
+			$tag = ($c === [] ? 'plan' : 'confirmed');
+			$add("files_mkdir collision $tag", 'files_mkdir', ['path' => '/secret_direct.txt', 'confirm_shared' => true] + $c, 'same');
+			$add("files_mkdir inside hidden $tag", 'files_mkdir', ['path' => '/SecretFolder/newdir', 'confirm_shared' => true] + $c, 'same');
+			$add("files_copy to hidden folder $tag", 'files_copy', ['from' => '/visible.txt', 'to' => '/SecretFolder/dest.txt', 'confirm_shared' => true] + $c, 'same');
+			$add("files_copy to hidden file $tag", 'files_copy', ['from' => '/visible.txt', 'to' => '/secret_direct.txt', 'confirm_shared' => true] + $c, 'same');
+			$add("files_move to hidden folder $tag", 'files_move', ['from' => '/visible.txt', 'to' => '/SecretFolder/dest_move.txt', 'confirm_shared' => true] + $c, 'same');
+			$add("files_move to hidden file $tag", 'files_move', ['from' => '/visible.txt', 'to' => '/secret_direct.txt', 'confirm_shared' => true] + $c, 'same');
+		}
+		foreach (['files_upload' => [], 'files_create' => ['content' => 'x']] as $tool => $extra) {
+			$add("$tool collision with hidden file", $tool, ['path' => '/secret_direct.txt', 'confirm' => true, 'confirm_shared' => true] + $extra, 'same');
+			foreach ([true, false] as $c) {
+				$add("$tool inside hidden folder confirm=" . var_export($c, true), $tool, ['path' => '/SecretFolder/novo.txt', 'confirm' => $c, 'confirm_shared' => true] + $extra, 'createFolderMissing');
+			}
+		}
+		foreach (['@directNoteId', '@ancestralNoteId'] as $m) {
+			$add("notes_read $m", 'notes_read', ['id' => $m]);
+			foreach ($confirm as $c) {
+				$tag = ($c === [] ? 'plan' : 'confirmed');
+				$add("notes_edit $m $tag", 'notes_edit', ['id' => $m, 'content' => 'updated'] + $c);
+				$add("notes_move $m $tag", 'notes_move', ['id' => $m, 'category' => 'General'] + $c);
+				$add("notes_delete $m $tag", 'notes_delete', ['id' => $m] + $c);
+			}
+		}
+		$shareMarkers = ['/secret_direct.txt' => '@directFileId', '/SecretFolder/secret_ancestral.txt' => '@ancestralFileId'];
+		foreach ($shareMarkers as $p => $m) {
+			foreach ($confirm as $c) {
+				$add("files_unshare $p " . ($c === [] ? 'plan' : 'confirmed'), 'files_unshare', ['shareId' => 'ocinternal:s' . $m] + $c, 'same');
+			}
+		}
+		yield from $cases;
+	}
+
+	/**
+	 * Requirement 1: each file-touching tool refuses a node hidden by a DIRECT tag and one hidden by an
+	 * ANCESTRAL tag with a generic notFound and never leaks the secret name. Every refusal is its own
+	 * data set, so a regression names the exact tool, input and confirmation state.
+	 *
+	 * @param array<string,mixed> $args tool arguments, @-placeholders resolved against the fixture ids
+	 * @param string $mode refusal mode: contains, same or createFolderMissing
+	 */
+	#[DataProvider('hiddenNodeRefusals')]
+	public function testFileTouchingToolsRefuseHiddenNodes(string $tool, array $args, string $mode): void {
+		$fixture = $this->hiddenFixture();
+		$ids = $fixture['ids'];
+		$intMarkers = ['@directNoteId' => $ids['directNoteId'], '@ancestralNoteId' => $ids['ancestralNoteId']];
+		$strMarkers = ['@directFileId' => (string)$ids['directFileId'], '@ancestralFileId' => (string)$ids['ancestralFileId']];
+		$args = array_map(static function (mixed $value) use ($intMarkers, $strMarkers): mixed {
+			if (!is_string($value)) {
+				return $value;
+			}
+			if (isset($intMarkers[$value])) {
+				return $intMarkers[$value];
+			}
+			return strtr($value, $strMarkers);
+		}, $args);
+		$res = $fixture['registry']->call($tool, $args, 'alice');
+		$this->assertTrue($res['isError'] ?? false, $tool);
+		$text = $res['content'][0]['text'];
+		if ($mode === 'same') {
+			$this->assertSame(CommonMessages::notFound(), $text, $tool);
+		} elseif ($mode === 'createFolderMissing') {
+			$this->assertStringStartsWith(CommonMessages::notFound(), $text, $tool);
+			$this->assertSame(CreationMessages::createFolderMissing(), $text, $tool);
+		} else {
+			$this->assertStringContainsString(CommonMessages::notFound(), $text, $tool);
+		}
+		$this->assertNoLeak($text);
+		$this->assertSame([], $this->tree->ops, "$tool wrote despite the refusal");
+	}
+
+	/** Requirement 1: talk_attach_file resolves a hidden path to the same generic file-not-found. */
+	public function testTalkAttachFileHidesTaggedNodes(): void {
+		$this->hiddenFixture();
+		$rootFolder = $this->createMock(IRootFolder::class);
+		$rootFolder->method('getUserFolder')->willReturnCallback(fn () => $this->tree->rootFolder());
+		$resolver = new UserFileResolver($rootFolder, $this->guard, \OCA\Mcp\Tests\Unit\Access\Visibility\OutputReferenceFilters::inactive($this));
+		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'] as $p) {
+			try {
+				$resolver->resolveShareableFile('alice', $p);
+				$this->fail("talk_attach_file did not hide $p");
+			} catch (FileAccessException $e) {
+				$this->assertSame(TalkMessages::fileNotFound(), $e->getMessage());
+				$this->assertNoLeak($e->getMessage());
+			}
+		}
+	}
+
+	/** Requirement 1: talk_quote_file hides a room share of a directly or ancestrally hidden node. */
+	public function testTalkQuoteFileHidesTaggedRoomShares(): void {
+		$this->hiddenFixture();
+		$directNode = $this->tree->node('/alice/files/secret_direct.txt');
+		$ancestralNode = $this->tree->node('/alice/files/SecretFolder/secret_ancestral.txt');
+		foreach ([$directNode, $ancestralNode] as $node) {
+			$share = $this->createMock(\OCP\Share\IShare::class);
+			$share->method('getShareType')->willReturn(\OCP\Share\IShare::TYPE_ROOM);
+			$share->method('getSharedWith')->willReturn('token123');
+			$share->method('getNode')->willReturn($node);
+
+			$shareManager = $this->createMock(\OCP\Share\IManager::class);
+			$shareManager->method('getShareById')->willReturn($share);
+
+			$conv = new Conversation(new ContractTalkRoomStub('token123'), new ContractTalkParticipantStub());
+
+			$attachmentAccess = new AttachmentAccess($shareManager, $this->guard, \OCA\Mcp\Tests\Unit\Access\Visibility\OutputReferenceFilters::inactive($this));
+
+			try {
+				$attachmentAccess->requireRoomShareOf($conv, 'alice', 1);
+				$this->fail('talk_quote_file did not hide attachment');
+			} catch (ConversationAccessException $e) {
+				$this->assertSame(TalkMessages::attachmentNotFound(), $e->getMessage());
+				$this->assertNoLeak($e->getMessage());
+			}
+		}
+	}
+
+	/**
+	 * Requirement 1: the stateful scenarios (listings, search, tags, favorites, batch, shares) hide nodes
+	 * with a DIRECT tag AND an ANCESTRAL tag, never leak the secret name and write nothing.
+	 * The plain per-tool refusals are data sets of {@see testFileTouchingToolsRefuseHiddenNodes}.
+	 */
+	public function testEveryFileTouchingToolHidesTaggedNodeDirectlyAndViaAncestralFolder(): void {
+		$fixture = $this->hiddenFixture();
+		$registry = $fixture['registry'];
+		$filesModule = $fixture['filesModule'];
+		$ids = $fixture['ids'];
+		$directFileId = $ids['directFileId'];
+		$ancestralFileId = $ids['ancestralFileId'];
+		$ancestorFolderId = $ids['ancestorFolderId'];
+		$directImgId = $ids['directImgId'];
+		$ancestralImgId = $ids['ancestralImgId'];
 
 		\OCA\Mcp\Tests\Unit\Tools\Files\Deletion\DeleteVisibilityContract::verify($registry);
-
-		// 1. files_read
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'] as $p) {
-			$res = $registry->call('files_read', ['path' => $p], 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-			$assertNoLeak($res['content'][0]['text']);
-		}
-
-		// 2. files_edit
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'] as $p) {
-			foreach ([[], ['confirm' => true]] as $confirm) {
-				$res = $registry->call('files_edit', ['path' => $p, 'content' => 'new', 'confirm_shared' => true] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-		}
-
-		// 3. files_replace
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'] as $p) {
-			foreach ([[], ['confirm' => true]] as $confirm) {
-				$res = $registry->call('files_replace', ['path' => $p, 'old' => 'foo', 'new' => 'bar', 'confirm_shared' => true] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-		}
-
-		// 4. files_checkout
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'] as $p) {
-			foreach ([[], ['confirm' => true]] as $confirm) {
-				$res = $registry->call('files_checkout', ['path' => $p, 'confirm_shared' => true] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-		}
-
-		// 5. files_versions_list
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'] as $p) {
-			$res = $registry->call('files_versions_list', ['path' => $p], 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-			$assertNoLeak($res['content'][0]['text']);
-		}
-
-		// 5b. files_list_tags
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt', '/SecretFolder'] as $p) {
-			$res = $registry->call('files_list_tags', ['path' => $p], 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-			$assertNoLeak($res['content'][0]['text']);
-		}
-
-		// 5c. files_read_comments: refused before the comments REPORT, like a missing file
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt', '/SecretFolder'] as $p) {
-			$res = $registry->call('files_read_comments', ['path' => $p], 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-			$assertNoLeak($res['content'][0]['text']);
-		}
-
-		// 5d. files_set_tag
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt', '/SecretFolder'] as $p) {
-			foreach ([[], ['confirm' => true, 'plan_state' => str_repeat('a', 64), 'confirm_shared' => true]] as $confirm) {
-				$res = $registry->call('files_set_tag', ['path' => $p, 'tag' => 'Contract', 'assigned' => true] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-		}
-
-		// Personal favorites still obey all Files exclusions before either plan or effect.
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt', '/SecretFolder'] as $p) {
-			foreach ([[], ['confirm' => true, 'plan_state' => str_repeat('a', 64)]] as $confirm) {
-				$res = $registry->call('files_set_favorite', ['path' => $p, 'favorite' => true] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-		}
-
-		// 5e. files_add_comment: plan and confirmed call refused before any DAV request, like a missing file
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt', '/SecretFolder'] as $p) {
-			foreach ([[], ['confirm' => true, 'plan_state' => str_repeat('a', 64)]] as $confirm) {
-				$res = $registry->call('files_add_comment', ['path' => $p, 'text' => 'Leak?', 'confirm_shared' => true] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-		}
-
-		// 6. files_version_read
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'] as $p) {
-			$res = $registry->call('files_version_read', ['path' => $p, 'version' => '1'], 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-			$assertNoLeak($res['content'][0]['text']);
-		}
-
-		// 7. files_version_restore
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'] as $p) {
-			foreach ([[], ['confirm' => true]] as $confirm) {
-				$res = $registry->call('files_version_restore', ['path' => $p, 'version' => '1', 'confirm_shared' => true] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-		}
-
-		// 8. files_image_view
-		foreach (['/secret_direct.jpg', '/SecretFolder/secret_ancestral.jpg'] as $p) {
-			$res = $registry->call('files_image_view', ['path' => $p], 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-			$assertNoLeak($res['content'][0]['text']);
-		}
 
 		// 9. files_images_view
 		$res = $registry->call('files_images_view', ['paths' => ['/secret_direct.jpg', '/SecretFolder/secret_ancestral.jpg']], 'alice');
@@ -512,12 +572,12 @@ final class VisibilityContractTest extends TestCase {
 			}
 		}
 		$this->assertSame(['/visible.jpg'], $viewed);
-		$assertNoLeak(json_encode($res));
+		$this->assertNoLeak(json_encode($res));
 
 		// 10. files_image_search, by query and by a tag that marks a hidden image and a visible one
 		$res = $registry->call('files_image_search', ['query' => 'secret'], 'alice');
 		$this->assertArrayNotHasKey('isError', $res);
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 		$holidays = $this->createMock(ISystemTag::class);
 		$holidays->method('getId')->willReturn('30');
 		$holidays->method('getName')->willReturn('ferias');
@@ -532,7 +592,7 @@ final class VisibilityContractTest extends TestCase {
 		$res = $registry->call('files_image_search', ['tag' => 'ferias'], 'alice');
 		$this->assertArrayNotHasKey('isError', $res);
 		$this->assertSame(['/visible.jpg'], array_column(json_decode($res['content'][0]['text'], true), 'path'));
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 		// A hidden folder answers like a missing one: an empty list would say it is there.
 		$res = $registry->call('files_image_search', ['folder' => '/SecretFolder'], 'alice');
 		$this->assertTrue($res['isError'] ?? false);
@@ -543,7 +603,7 @@ final class VisibilityContractTest extends TestCase {
 		$this->assertArrayNotHasKey('isError', $res);
 		$this->assertSame(['30'], array_column(json_decode($res['content'][0]['text'], true)['tags'], 'id'));
 		$this->assertStringNotContainsString('"' . self::HIDDEN_TAG . '"', $res['content'][0]['text']);
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 
 		// 10c. files_search_by_tag: the native rows carry the tag, but only the image the gate admits comes out
 		$this->tree->taggedByName['ferias'] = ['/alice/files/secret_direct.jpg', '/alice/files/SecretFolder/secret_ancestral.jpg', '/alice/files/visible.jpg'];
@@ -552,7 +612,7 @@ final class VisibilityContractTest extends TestCase {
 		$res = $registry->call('files_search_by_tag', ['tag' => 'ferias'], 'alice');
 		$this->assertArrayNotHasKey('isError', $res);
 		$this->assertSame(['/visible.jpg'], array_column(json_decode($res['content'][0]['text'], true)['files'], 'path'));
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 		$res = $registry->call('files_search_by_tag', ['tag' => 'ferias', 'folder' => '/SecretFolder'], 'alice');
 		$this->assertTrue($res['isError'] ?? false);
 		$this->assertSame(CommonMessages::notFound(), $res['content'][0]['text']);
@@ -565,92 +625,32 @@ final class VisibilityContractTest extends TestCase {
 		$this->assertSame(['/visible.jpg'], array_column($listed['files'], 'path'));
 		$this->assertSame([0, null], [$listed['offset'], $listed['next_offset']]);
 		$this->assertSame(['offset', 'limit', 'next_offset', 'files'], array_keys($listed), 'no count of hidden favorites');
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 		// files_list tells the favorite state of what it shows
 		$entries = json_decode($registry->call('files_list', ['path' => '/'], 'alice')['content'][0]['text'], true);
 		$this->assertSame([true], array_values(array_unique(array_column(array_filter($entries, static fn (array $e): bool => $e['path'] === '/visible.jpg'), 'favorite'))));
 
 		// 11. files_list
 		$res = $registry->call('files_list', ['path' => '/'], 'alice');
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 		$res = $registry->call('files_list', ['path' => '/SecretFolder'], 'alice');
 		$this->assertTrue($res['isError'] ?? false);
 		$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 
 		// 12. files_search
 		$res = $registry->call('files_search', ['query' => 'secret'], 'alice');
 		$this->assertArrayNotHasKey('isError', $res);
 		$this->assertSame([], json_decode($res['content'][0]['text'], true)['files']);
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 
 		// 13. files_tree
 		$res = $registry->call('files_tree', ['path' => '/'], 'alice');
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 		$res = $registry->call('files_tree', ['path' => '/SecretFolder'], 'alice');
 		$this->assertTrue($res['isError'] ?? false);
 		$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-		$assertNoLeak($res['content'][0]['text']);
-
-		// 14. files_mkdir (collision and inside hidden folder)
-		foreach ([[], ['confirm' => true]] as $confirm) {
-			$res = $registry->call('files_mkdir', ['path' => '/secret_direct.txt', 'confirm_shared' => true] + $confirm, 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertSame(CommonMessages::notFound(), $res['content'][0]['text']);
-			$res = $registry->call('files_mkdir', ['path' => '/SecretFolder/newdir', 'confirm_shared' => true] + $confirm, 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertSame(CommonMessages::notFound(), $res['content'][0]['text']);
-			$assertNoLeak($res['content'][0]['text']);
-		}
-
-		// 14b. files_upload and files_create (collision with a hidden file, inside a hidden folder), confirmed and planned:
-		// a hidden folder answers like a missing one and nothing names it; no link is minted and nothing is written.
-		foreach (['files_upload' => [], 'files_create' => ['content' => 'x']] as $tool => $extra) {
-			$res = $registry->call($tool, ['path' => '/secret_direct.txt', 'confirm' => true, 'confirm_shared' => true] + $extra, 'alice');
-			$this->assertTrue($res['isError'] ?? false, $tool);
-			$this->assertSame(CommonMessages::notFound(), $res['content'][0]['text'], $tool);
-			foreach ([true, false] as $confirm) {
-				$res = $registry->call($tool, ['path' => '/SecretFolder/novo.txt', 'confirm' => $confirm, 'confirm_shared' => true] + $extra, 'alice');
-				$this->assertTrue($res['isError'] ?? false, $tool);
-				$this->assertStringStartsWith(CommonMessages::notFound(), $res['content'][0]['text'], $tool);
-				$this->assertSame(CreationMessages::createFolderMissing(), $res['content'][0]['text'], $tool);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-		}
-		$this->assertArrayNotHasKey('/alice/files/SecretFolder/novo.txt', $this->tree->nodes);
-
-		// 15. files_copy (source hidden, destination hidden, destination collision)
-		$this->tree->addFile('/alice/files/visible.txt', 'visible');
-		foreach ([[], ['confirm' => true]] as $confirm) {
-			foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'] as $p) {
-				$res = $registry->call('files_copy', ['from' => $p, 'to' => '/dest.txt', 'confirm_shared' => true] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertSame(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-			$res = $registry->call('files_copy', ['from' => '/visible.txt', 'to' => '/SecretFolder/dest.txt', 'confirm_shared' => true] + $confirm, 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertSame(CommonMessages::notFound(), $res['content'][0]['text']);
-			$res = $registry->call('files_copy', ['from' => '/visible.txt', 'to' => '/secret_direct.txt', 'confirm_shared' => true] + $confirm, 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertSame(CommonMessages::notFound(), $res['content'][0]['text']);
-		}
-
-		// 16. files_move (source hidden, destination hidden, destination collision)
-		foreach ([[], ['confirm' => true]] as $confirm) {
-			foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'] as $p) {
-				$res = $registry->call('files_move', ['from' => $p, 'to' => '/dest_move.txt', 'confirm_shared' => true] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertSame(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-			$res = $registry->call('files_move', ['from' => '/visible.txt', 'to' => '/SecretFolder/dest_move.txt', 'confirm_shared' => true] + $confirm, 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertSame(CommonMessages::notFound(), $res['content'][0]['text']);
-			$res = $registry->call('files_move', ['from' => '/visible.txt', 'to' => '/secret_direct.txt', 'confirm_shared' => true] + $confirm, 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertSame(CommonMessages::notFound(), $res['content'][0]['text']);
-		}
+		$this->assertNoLeak($res['content'][0]['text']);
 
 		// 17. files_move_batch
 		$res = $registry->call('files_move_batch', [
@@ -665,7 +665,7 @@ final class VisibilityContractTest extends TestCase {
 		], 'alice');
 		$this->assertTrue($res['isError'] ?? false);
 		// Batch denied/conflict reasons must be generic notFound / forbidden
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 		// A folder created under a hidden one, next to a move that is fine on its own: refused in the plan and in the run.
 		$harmless = ['moves' => [['from' => '/visible.txt', 'to' => '/moved.txt']], 'mkdirs' => ['/SecretFolder/newdir'], 'confirm_shared' => true];
 		$plan = $filesModule->preview('files_move_batch', $harmless, 'alice');
@@ -673,22 +673,16 @@ final class VisibilityContractTest extends TestCase {
 		$this->assertSame(CommonMessages::notFound(), $plan['mkdirs'][0]['reason']);
 		$res = $registry->call('files_move_batch', $harmless + ['confirm' => true], 'alice');
 		$this->assertTrue($res['isError'] ?? false);
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 		$this->assertArrayNotHasKey('/alice/files/SecretFolder/newdir', $this->tree->nodes);
 		$this->assertArrayHasKey('/alice/files/visible.txt', $this->tree->nodes, 'nem o movimento inofensivo roda');
 
 		// 18. files_undo_batch: unknown or hidden batch id throws batchNotFound
 		$res = $registry->call('files_undo_batch', ['batch_id' => 9999], 'alice');
 		$this->assertTrue($res['isError'] ?? false);
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 
-		// 18b. files_list_shares: a hidden node is not found by path and absent from the listing of every share
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'] as $p) {
-			$res = $registry->call('files_list_shares', ['path' => $p], 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertSame(CommonMessages::notFound(), $res['content'][0]['text']);
-			$assertNoLeak($res['content'][0]['text']);
-		}
+		// 18b. files_list_shares: a hidden node is absent from the listing of every share
 		foreach ([$directFileId, $ancestralFileId, $this->tree->addFile('/alice/files/shared_visible.txt', 'v')] as $nodeId) {
 			$share = $this->createMock(\OCP\Share\IShare::class);
 			$share->method('getShareType')->willReturn(\OCP\Share\IShare::TYPE_USER);
@@ -702,30 +696,9 @@ final class VisibilityContractTest extends TestCase {
 		$res = $registry->call('files_list_shares', [], 'alice');
 		$this->assertArrayNotHasKey('isError', $res);
 		$this->assertSame(['/shared_visible.txt'], array_column(json_decode($res['content'][0]['text'], true)['shares'], 'path'));
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 
-		// 18c. files_share: a hidden node cannot be shared, neither in the plan nor in the confirmed call
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'] as $p) {
-			foreach ([[], ['confirm' => true]] as $confirm) {
-				$res = $registry->call('files_share', ['path' => $p, 'with' => 'user:alice-colleague'] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertSame(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-		}
-
-		// 18d. files_unshare: the share of a hidden node is not found by id, in the plan or in the confirmed call, and
-		//      the share of a node that is visible still is (so the refusal is the guard's, not a broken fixture)
-		$nodes = ['/secret_direct.txt' => $directFileId, '/SecretFolder/secret_ancestral.txt' => $ancestralFileId];
-		foreach ($nodes as $p => $nodeId) {
-			$this->sharesById['ocinternal:s' . $nodeId] = $this->ownShareOf($p, $nodeId, 's' . $nodeId);
-			foreach ([[], ['confirm' => true]] as $confirm) {
-				$res = $registry->call('files_unshare', ['shareId' => 'ocinternal:s' . $nodeId] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertSame(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-		}
+		// 18d. files_unshare: the share of a node that is visible still is found, so a hidden refusal is the guard's
 		$visibleId = $this->tree->nodes['/alice/files/shared_visible.txt']['id'];
 		$this->sharesById['ocinternal:visible'] = $this->ownShareOf('/shared_visible.txt', $visibleId, 'visible');
 		$res = $registry->call('files_unshare', ['shareId' => 'ocinternal:visible'], 'alice');
@@ -734,106 +707,28 @@ final class VisibilityContractTest extends TestCase {
 
 		// 19. notes_list
 		$res = $registry->call('notes_list', [], 'alice');
-		$assertNoLeak($res['content'][0]['text']);
+		$this->assertNoLeak($res['content'][0]['text']);
 
 		// 19b. notes_search: a query broad enough to match every note never returns a hidden one
 		foreach (['e', 'a', 'secret'] as $query) {
 			$res = $registry->call('notes_search', ['query' => $query], 'alice');
 			$this->assertArrayNotHasKey('isError', $res);
-			$assertNoLeak($res['content'][0]['text']);
-		}
-
-		// 20. notes_read
-		foreach ([$directNoteId, $ancestralNoteId] as $id) {
-			$res = $registry->call('notes_read', ['id' => $id], 'alice');
-			$this->assertTrue($res['isError'] ?? false);
-			$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-			$assertNoLeak($res['content'][0]['text']);
+			$this->assertNoLeak($res['content'][0]['text']);
 		}
 
 		// 21. notes_create with hidden category: plan or run refuses with notFound, no leakage
 		$resPlan = $registry->call('notes_create', ['title' => 'NewNote', 'category' => 'SecretFolder', 'content' => 'hello'], 'alice');
 		$this->assertTrue($resPlan['isError'] ?? false);
 		$this->assertSame(CommonMessages::notFound(), $resPlan['content'][0]['text']);
-		$assertNoLeak($resPlan['content'][0]['text']);
+		$this->assertNoLeak($resPlan['content'][0]['text']);
 
 		$resRun = $registry->call('notes_create', ['title' => 'NewNote', 'category' => 'SecretFolder', 'content' => 'hello', 'confirm' => true], 'alice');
 		$this->assertTrue($resRun['isError'] ?? false);
 		$this->assertSame(CommonMessages::notFound(), $resRun['content'][0]['text']);
-		$assertNoLeak($resRun['content'][0]['text']);
-
-		// 22. notes_edit
-		foreach ([$directNoteId, $ancestralNoteId] as $id) {
-			foreach ([[], ['confirm' => true]] as $confirm) {
-				$res = $registry->call('notes_edit', ['id' => $id, 'content' => 'updated'] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-		}
-
-		// 23. notes_move
-		foreach ([$directNoteId, $ancestralNoteId] as $id) {
-			foreach ([[], ['confirm' => true]] as $confirm) {
-				$res = $registry->call('notes_move', ['id' => $id, 'category' => 'General'] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-		}
-
-		// 24. notes_delete
-		foreach ([$directNoteId, $ancestralNoteId] as $id) {
-			foreach ([[], ['confirm' => true]] as $confirm) {
-				$res = $registry->call('notes_delete', ['id' => $id] + $confirm, 'alice');
-				$this->assertTrue($res['isError'] ?? false);
-				$this->assertStringContainsString(CommonMessages::notFound(), $res['content'][0]['text']);
-				$assertNoLeak($res['content'][0]['text']);
-			}
-		}
+		$this->assertNoLeak($resRun['content'][0]['text']);
 
 		// Every write above was refused in the plan and in the confirmed call: nothing was written, moved, copied or made.
 		$this->assertSame([], $this->tree->ops);
-
-		// 25. talk_attach_file
-		$rootFolder = $this->createMock(IRootFolder::class);
-		$rootFolder->method('getUserFolder')->willReturnCallback(fn () => $this->tree->rootFolder());
-		$resolver = new UserFileResolver($rootFolder, $this->guard, \OCA\Mcp\Tests\Unit\Access\Visibility\OutputReferenceFilters::inactive($this));
-		foreach (['/secret_direct.txt', '/SecretFolder/secret_ancestral.txt'] as $p) {
-			try {
-				$resolver->resolveShareableFile('alice', $p);
-				$this->fail("talk_attach_file did not hide $p");
-			} catch (FileAccessException $e) {
-				$this->assertSame(TalkMessages::fileNotFound(), $e->getMessage());
-				$assertNoLeak($e->getMessage());
-			}
-		}
-
-		// 26. talk_quote_file
-		$directNode = $this->tree->node('/alice/files/secret_direct.txt');
-		$ancestralNode = $this->tree->node('/alice/files/SecretFolder/secret_ancestral.txt');
-
-		foreach ([$directNode, $ancestralNode] as $node) {
-			$share = $this->createMock(\OCP\Share\IShare::class);
-			$share->method('getShareType')->willReturn(\OCP\Share\IShare::TYPE_ROOM);
-			$share->method('getSharedWith')->willReturn('token123');
-			$share->method('getNode')->willReturn($node);
-
-			$shareManager = $this->createMock(\OCP\Share\IManager::class);
-			$shareManager->method('getShareById')->willReturn($share);
-
-			$conv = new Conversation(new ContractTalkRoomStub('token123'), new ContractTalkParticipantStub());
-
-			$attachmentAccess = new AttachmentAccess($shareManager, $this->guard, \OCA\Mcp\Tests\Unit\Access\Visibility\OutputReferenceFilters::inactive($this));
-
-			try {
-				$attachmentAccess->requireRoomShareOf($conv, 'alice', 1);
-				$this->fail("talk_quote_file did not hide attachment");
-			} catch (ConversationAccessException $e) {
-				$this->assertSame(TalkMessages::attachmentNotFound(), $e->getMessage());
-				$assertNoLeak($e->getMessage());
-			}
-		}
 	}
 
 	/**
