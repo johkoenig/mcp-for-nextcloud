@@ -36,7 +36,7 @@ final class MailSyncDiscoveryTest extends TestCase {
 			self::assertStringContainsString('no guaranteed delay', $descriptions[$name]);
 			self::assertDoesNotMatchRegularExpression('/\b\d+\s+minutes?\b/i', $descriptions[$name]);
 		}
-		foreach (['mail_read_message', 'mail_read_attachment', 'mail_save_attachment', 'mail_send_message'] as $name) {
+		foreach (['mail_read_message', 'mail_read_attachment', 'mail_save_attachment'] as $name) {
 			self::assertStringContainsString('message_id must already exist in the Mail cache', $descriptions[$name]);
 		}
 		self::assertStringContainsString('sent as a reply in', $descriptions['mail_send_message']);

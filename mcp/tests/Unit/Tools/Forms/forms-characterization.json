@@ -5711,8 +5711,10 @@
                 "additionalProperties": false
             },
             "annotations": {
+                "title": "Send a saved mail draft",
                 "readOnlyHint": false,
                 "destructiveHint": false,
+                "idempotentHint": false,
                 "openWorldHint": false
             }
         },

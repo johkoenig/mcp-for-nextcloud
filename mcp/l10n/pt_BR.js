@@ -2616,7 +2616,6 @@ OC.L10N.register(
     "Attaching files needs the Mail draft permission and Files read permission. Ask your administrator." : "Anexar arquivos precisa da permissão de rascunho de e-mail e da permissão de leitura do Arquivos. Pergunte ao seu administrador.",
     "This Mail version cannot save a draft with a reply reference (In-Reply-To). No draft was saved." : "Esta versão do Mail não consegue salvar um rascunho com referência de resposta (In-Reply-To). Nenhum rascunho foi salvo.",
     "A reply takes its recipients from the message answered; leave To empty when reply_to is set." : "Uma resposta usa os destinatários da mensagem respondida; deixe To vazio quando reply_to estiver definido.",
-    "You have no saved mail draft with this id. Save one first with mail_create_draft or in the Mail app." : "Você não tem rascunho salvo com este id. Salve um primeiro com mail_create_draft ou no app Mail.",
-    "Reading the text of an attachment needs the separate Read attachments permission, which an administrator grants; the Read permission alone does not open attachments. It needs Mail 5.10.11 or later, and only text comes back." : "Ler o texto de um anexo precisa da permissão separada de ler anexos, que um administrador concede; a permissão de leitura sozinha não abre anexos. Precisa do Mail 5.10.11 ou posterior, e só texto é devolvido."
+    "You have no saved mail draft with this id. Save one first with mail_create_draft or in the Mail app." : "Você não tem rascunho salvo com este id. Salve um primeiro com mail_create_draft ou no app Mail."
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

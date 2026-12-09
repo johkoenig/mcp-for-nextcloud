@@ -2867,14 +2867,14 @@
                         },
                         "description": "Files paths of the authenticated user to copy into a draft. Requires mail.draft and files.read. Direct send refuses non-empty attachments; send the saved draft through the Mail app or with mail_send_draft."
                     },
-                    "confirm": {
-                        "type": "boolean",
-                        "description": "Send true only after you have shown the plan of this call to the user and the user explicitly said yes. Without it nothing is changed and the answer is the plan."
-                    },
                     "reply_to": {
                         "type": "integer",
                         "minimum": 1,
                         "description": "Id of the message this draft answers, from a listing, a search or a thread; the draft gets its In-Reply-To and References headers. Requires mail.read to read that message."
+                    },
+                    "confirm": {
+                        "type": "boolean",
+                        "description": "Send true only after you have shown the plan of this call to the user and the user explicitly said yes. Without it nothing is changed and the answer is the plan."
                     }
                 },
                 "required": [
@@ -2960,10 +2960,6 @@
                         },
                         "description": "Files paths of the authenticated user to copy into a draft. Requires mail.draft and files.read. Direct send refuses non-empty attachments; send the saved draft through the Mail app or with mail_send_draft."
                     },
-                    "confirm": {
-                        "type": "boolean",
-                        "description": "Send true only after you have shown the plan of this call to the user and the user explicitly said yes. Without it nothing is changed and the answer is the plan."
-                    },
                     "reply_to": {
                         "type": "integer",
                         "minimum": 1,
@@ -2972,6 +2968,10 @@
                     "reply_all": {
                         "type": "boolean",
                         "description": "With reply_to: also answer the other recipients of the message (its To and Cc, never its Bcc). Default false: only the Reply-To, or the sender."
+                    },
+                    "confirm": {
+                        "type": "boolean",
+                        "description": "Send true only after you have shown the plan of this call to the user and the user explicitly said yes. Without it nothing is changed and the answer is the plan."
                     }
                 },
                 "required": [
@@ -3074,8 +3074,10 @@
                 "additionalProperties": false
             },
             "annotations": {
+                "title": "Send a saved mail draft",
                 "readOnlyHint": false,
                 "destructiveHint": false,
+                "idempotentHint": false,
                 "openWorldHint": false
             }
         }

@@ -2614,7 +2614,6 @@
     "Attaching files needs the Mail draft permission and Files read permission. Ask your administrator." : "Dateien anhängen braucht die Mail-Entwurfsberechtigung und die Dateien-Leseberechtigung. Frage deinen Administrator.",
     "This Mail version cannot save a draft with a reply reference (In-Reply-To). No draft was saved." : "Diese Mail-Version kann keinen Entwurf mit Antwort-Referenz (In-Reply-To) speichern. Es wurde kein Entwurf gespeichert.",
     "A reply takes its recipients from the message answered; leave To empty when reply_to is set." : "Eine Antwort übernimmt ihre Empfänger aus der beantworteten Nachricht; lass To leer, wenn reply_to gesetzt ist.",
-    "You have no saved mail draft with this id. Save one first with mail_create_draft or in the Mail app." : "Du hast keinen gespeicherten Mail-Entwurf mit dieser ID. Speichere zuerst einen mit mail_create_draft oder in der Mail-App.",
-    "Reading the text of an attachment needs the separate Read attachments permission, which an administrator grants; the Read permission alone does not open attachments. It needs Mail 5.10.11 or later, and only text comes back." : "Das Lesen eines Anhangs braucht die eigene Berechtigung Anhänge lesen, die ein Administrator gewährt; die Leseberechtigung allein öffnet keine Anhänge. Es braucht Mail 5.10.11 oder neuer, und nur Text kommt zurück."
+    "You have no saved mail draft with this id. Save one first with mail_create_draft or in the Mail app." : "Du hast keinen gespeicherten Mail-Entwurf mit dieser ID. Speichere zuerst einen mit mail_create_draft oder in der Mail-App."
 },"pluralForm" : "nplurals=2; plural=(n != 1);"
 }
