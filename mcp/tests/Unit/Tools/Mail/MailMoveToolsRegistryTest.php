@@ -54,7 +54,7 @@ final class MailMoveToolsRegistryTest extends TestCase {
 	 * @return void
 	 */
 	public function testTheMoveGrantOpensOnlyTheMoveTool(): void {
-		$this->assertNotContains(self::TOOL, $this->listed(['messages' => true, 'attachments' => true, 'flags' => true]));
+		$this->assertNotContains(self::TOOL, $this->listed(['read' => true, 'read_attachments' => true, 'flags' => true]));
 		$this->assertSame(['mail_list_accounts', 'mail_list_mailboxes', self::TOOL], $this->listed(['move' => true]));
 	}
 

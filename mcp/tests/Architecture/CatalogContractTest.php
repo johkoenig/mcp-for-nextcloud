@@ -43,8 +43,8 @@ final class CatalogContractTest extends ArchitectureCase {
 		$attachment = array_values(array_filter($definitions, static fn (array $row): bool => $row['name'] === 'mail_read_attachment'));
 		self::assertCount(1, $attachment);
 		self::assertSame(['mail.attachments'], $attachment[0]['requires']);
-		self::assertSame('read_attachments', $attachment[0]['operation']);
-		self::assertArrayNotHasKey('grantAnyOf', $attachment[0]);
+		self::assertSame('read', $attachment[0]['operation'], 'a read tool gated by its own grant through grantAnyOf');
+		self::assertSame(['read_attachments'], $attachment[0]['grantAnyOf']);
 		self::assertSame(array_values(array_diff($names, ['mcp_status', 'mcp_guide', 'search', 'fetch'])), array_column($definitions, 'name'));
 	}
 	public function testARegistrationExistsExactlyWhenTheModuleBindsSomethingOrHasAProbe(): void {

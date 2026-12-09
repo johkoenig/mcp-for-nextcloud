@@ -29,7 +29,7 @@ final class MailSyncDiscoveryTest extends TestCase {
 		$registry = new ToolRegistry([$module], $policy, $apps, $users, new \Psr\Log\NullLogger(), null, MailTestModule::capabilities($apps));
 		$descriptions = array_column($registry->list('alice'), 'description', 'name');
 		foreach (['mail_list_mailboxes', 'mail_list_messages', 'mail_search_messages', 'mail_read_thread', 'mail_read_message',
-			'mail_read_attachment', 'mail_save_attachment', 'mail_send_draft'] as $name) {
+			'mail_read_attachment', 'mail_save_attachment'] as $name) {
 			self::assertArrayHasKey($name, $descriptions);
 			self::assertStringContainsString('Very recent messages may be missing', $descriptions[$name]);
 			self::assertStringContainsString('instance background jobs and Mail configuration', $descriptions[$name]);

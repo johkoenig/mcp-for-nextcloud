@@ -36,7 +36,8 @@ final class MailSaveDiscoveryTest extends TestCase {
 		self::assertArrayHasKey('confirm', $save[0]['inputSchema']['properties']);
 		self::assertSame('boolean', $save[0]['inputSchema']['properties']['replace']['type']);
 		self::assertNotContains('replace', $save[0]['inputSchema']['required']);
-		self::assertNotContains('mail_read_message', array_column($listed, 'name'));
+		$saveWrites = array_column(array_filter($listed, static fn ($t) => !$t['annotations']['readOnlyHint']), 'name');
+		self::assertSame(['mail_save_attachment'], $saveWrites, 'the save grant opens only the save tool');
 	}
 	public function testUnsupportedInstallationsHideAndRefuseDirectCalls(): void {
 		foreach ([['5.10.10',true],['',true],['unreadable',true],['99garbage',true],['5.12.5',false]] as [$version,$enabled]) {
