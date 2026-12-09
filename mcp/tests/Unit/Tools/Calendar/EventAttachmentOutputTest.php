@@ -85,7 +85,7 @@ final class EventAttachmentOutputTest extends CalendarTestCase {
 	}
 
 	public function testErrorsAboutTheEventCarryNoAttach(): void {
-		$result = $this->registry->call('calendar_update_event', ['calendar' => self::PERSONAL, 'uid' => 'missing', 'confirm' => true], 'alice');
+		$result = $this->registry->call('calendar_update_event', ['calendar' => self::PERSONAL, 'uid' => 'event', 'summary' => 'x', 'etag' => '"other"', 'confirm' => true], 'alice');
 
 		self::assertTrue($result['isError'] ?? false);
 		self::assertNoFileReference($result, 'update error');
