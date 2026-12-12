@@ -7,6 +7,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 All notable changes to the native Nextcloud app (`mcp/`). Versions follow `mcp/appinfo/info.xml`.
 
+## Unreleased
+
+### Added
+
+- **Generic binary file transfer over standard MCP ([#85](https://github.com/sintax-tech/mcp-for-nextcloud/issues/85)).** `files_read` accepts an optional `as_files: true` and then returns the original file bytes as one embedded resource content block (base64 blob, true MIME type) instead of extracted text, so any MCP client can download arbitrary files without client-side network access. The new `files_upload_base64(path, content_base64)` creates a new file from a strict-base64 argument with the usual plan/confirm and shared-write confirmation; invalid base64 and an oversized payload are refused before anything is written, and an existing name is never overwritten. Both directions honor the checkout upload limit for the decoded size; the separate 512 KiB blob limit of `nc://files/{path}` is gone, it now uses the same limit.
+
 ## 1.7.0 — 2026-12-11
 
 MCP for Cloud 1.7.0 brings interactive views into compatible chats. Review a planned change and its receipt, explore Calendar availability, or browse Files. This release adds Deck comments, read-only News access, and optional pagination for folder listings. The catalog adds five tools and three permissions. The new permissions are denied by default on a new install. There is no new database table.
