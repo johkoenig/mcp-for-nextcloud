@@ -1771,6 +1771,54 @@
                         }
                     },
                     {
+                        "name": "files_upload_base64",
+                        "title": "Upload file from base64",
+                        "description": "Create a NEW file of any type (docx, xlsx, pdf, image, zip) from its base64-encoded content passed inline, binary-stable without the bytes passing through the model as text: every MCP client can send it, no client-side network access is needed. Without confirm: true it returns the plan; with confirm: true the file is written and the answer carries path, size, etag and fileId. The decoded content is checked against the upload limit before anything is written. Never overwrites a file with content: an existing name is refused, so use files_checkout to replace an existing file. For a small text file use files_create. The folder must exist (files_mkdir creates it); outside your personal folder ask the user and retry with confirm_shared.",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "path": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "Full path of the new file, including its name, e.g. /Reports/Report.docx"
+                                },
+                                "content_base64": {
+                                    "type": "string",
+                                    "description": "Complete content of the new file as strict base64; the decoded size must not exceed the upload limit and invalid base64 is refused before anything is written"
+                                },
+                                "confirm_shared": {
+                                    "type": "boolean",
+                                    "description": "Required only when the file is outside your personal folder (shared, team folder, or external storage). Send only after confirming with the user."
+                                },
+                                "confirm": {
+                                    "type": "boolean",
+                                    "description": "Send true only after you have shown the plan of this call to the user and the user explicitly said yes. Without it nothing is changed and the answer is the plan."
+                                }
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                                "path",
+                                "content_base64"
+                            ]
+                        },
+                        "annotations": {
+                            "title": "Upload file from base64",
+                            "readOnlyHint": false,
+                            "destructiveHint": false,
+                            "idempotentHint": false,
+                            "openWorldHint": false
+                        },
+                        "_meta": {
+                            "ui": {
+                                "resourceUri": "ui://mcp/write-plan-v1.html",
+                                "visibility": [
+                                    "model"
+                                ]
+                            },
+                            "openai/outputTemplate": "ui://mcp/write-plan-v1.html"
+                        }
+                    },
+                    {
                         "name": "talk_list_conversations",
                         "title": "List Talk conversations",
                         "description": "Lists the Talk conversations the authenticated user takes part in, with the number of unread messages Talk shows in its own list. When that count cannot be read, the conversation is still listed and unreadMessages is null. A conversation the lobby bars is still listed and unreadMessages is 0. A lobby whose timer has already passed is treated as open for this answer only, and a lobby that cannot be read counts as closed. The display name is the name Talk already stored: a direct conversation names the other participant from the stored pair of account ids, or from the participants already in the room when the stored name is empty or still the legacy account id, and the name is empty when that read fails or the other participant cannot be identified, a group with no stored name is empty, and the release notes conversation and a password request use the names Talk gives them. It changes no state: it does not mark anything as read, does not open a lobby, does not rename a conversation, does not touch notifications and does not touch activity.",
@@ -2573,54 +2621,6 @@
                                     "model"
                                 ]
                             }
-                        }
-                    },
-                    {
-                        "name": "files_upload_base64",
-                        "title": "Upload file from base64",
-                        "description": "Create a NEW file of any type (docx, xlsx, pdf, image, zip) from its base64-encoded content passed inline, binary-stable without the bytes passing through the model as text: every MCP client can send it, no client-side network access is needed. Without confirm: true it returns the plan; with confirm: true the file is written and the answer carries path, size, etag and fileId. The decoded content is checked against the upload limit before anything is written. Never overwrites a file with content: an existing name is refused, so use files_checkout to replace an existing file. For a small text file use files_create. The folder must exist (files_mkdir creates it); outside your personal folder ask the user and retry with confirm_shared.",
-                        "inputSchema": {
-                            "type": "object",
-                            "properties": {
-                                "path": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "Full path of the new file, including its name, e.g. /Reports/Report.docx"
-                                },
-                                "content_base64": {
-                                    "type": "string",
-                                    "description": "Complete content of the new file as strict base64; the decoded size must not exceed the upload limit and invalid base64 is refused before anything is written"
-                                },
-                                "confirm_shared": {
-                                    "type": "boolean",
-                                    "description": "Required only when the file is outside your personal folder (shared, team folder, or external storage). Send only after confirming with the user."
-                                },
-                                "confirm": {
-                                    "type": "boolean",
-                                    "description": "Send true only after you have shown the plan of this call to the user and the user explicitly said yes. Without it nothing is changed and the answer is the plan."
-                                }
-                            },
-                            "additionalProperties": false,
-                            "required": [
-                                "path",
-                                "content_base64"
-                            ]
-                        },
-                        "annotations": {
-                            "title": "Upload file from base64",
-                            "readOnlyHint": false,
-                            "destructiveHint": false,
-                            "idempotentHint": false,
-                            "openWorldHint": false
-                        },
-                        "_meta": {
-                            "ui": {
-                                "resourceUri": "ui://mcp/write-plan-v1.html",
-                                "visibility": [
-                                    "model"
-                                ]
-                            },
-                            "openai/outputTemplate": "ui://mcp/write-plan-v1.html"
                         }
                     }
                 ]
